@@ -1,214 +1,236 @@
 
---[[
-    TVL HUB
-    Fish It Edition
-    Version 1.0
-    UI Framework
-]]
-
-local TVL = {
-    Name = "TVL HUB",
-    Version = "1.0",
-    Game = "Fish It",
-    Theme = "Purple",
-    Loaded = false
-}
+-- =========================================
+-- TVL HUB v1.1
+-- FISH IT EDITION
+-- BLACK x NEON PURPLE
+-- GUI FOUNDATION
+-- =========================================
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 
 local Player = Players.LocalPlayer
 local PlayerGui = Player:WaitForChild("PlayerGui")
 
-local Colors = {
+local C = {
     Background = Color3.fromRGB(12, 11, 17),
-    Sidebar = Color3.fromRGB(18, 16, 25),
-    Panel = Color3.fromRGB(26, 23, 35),
-    Purple = Color3.fromRGB(145, 85, 255),
+    Sidebar = Color3.fromRGB(17, 15, 24),
+    Panel = Color3.fromRGB(25, 23, 33),
+    Purple = Color3.fromRGB(139, 65, 255),
+    PurpleDark = Color3.fromRGB(75, 35, 145),
     White = Color3.fromRGB(245, 245, 250),
-    Gray = Color3.fromRGB(145, 140, 160)
+    Gray = Color3.fromRGB(155, 150, 170),
+    Green = Color3.fromRGB(40, 220, 120)
 }
 
--- Remove previous interface
-local previous = PlayerGui:FindFirstChild("TVL_HUB")
+local old = PlayerGui:FindFirstChild("TVL_HUB")
+if old then old:Destroy() end
 
-if previous then
-    previous:Destroy()
-end
-
--- Main GUI
 local GUI = Instance.new("ScreenGui")
 GUI.Name = "TVL_HUB"
 GUI.ResetOnSpawn = false
 GUI.DisplayOrder = 999
 GUI.Parent = PlayerGui
 
-local Main = Instance.new("Frame")
-Main.Size = UDim2.fromOffset(540, 390)
-Main.Position = UDim2.fromScale(0.5, 0.5)
-Main.AnchorPoint = Vector2.new(0.5, 0.5)
-Main.BackgroundColor3 = Colors.Background
-Main.BorderSizePixel = 0
-Main.Parent = GUI
+local function corner(obj, radius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, radius)
+    c.Parent = obj
+end
 
-local MainCorner = Instance.new("UICorner")
-MainCorner.CornerRadius = UDim.new(0, 14)
-MainCorner.Parent = Main
+local function stroke(obj, color, transparency)
+    local s = Instance.new("UIStroke")
+    s.Color = color
+    s.Transparency = transparency or 0
+    s.Parent = obj
+end
 
-local MainStroke = Instance.new("UIStroke")
-MainStroke.Color = Colors.Purple
-MainStroke.Transparency = 0.65
-MainStroke.Parent = Main
+local function create(class, props, parent)
+    local obj = Instance.new(class)
+    for k, v in pairs(props) do
+        obj[k] = v
+    end
+    obj.Parent = parent
+    return obj
+end
 
--- Responsive scaling
+-- MAIN WINDOW
+
+local Main = create("Frame", {
+    Name = "Main",
+    Size = UDim2.fromScale(0.94, 0.82),
+    Position = UDim2.fromScale(0.5, 0.5),
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    BackgroundColor3 = C.Background,
+    BorderSizePixel = 0
+}, GUI)
+
+corner(Main, 16)
+stroke(Main, C.PurpleDark, 0.3)
+
+local Constraint = Instance.new("UISizeConstraint")
+Constraint.MinSize = Vector2.new(320, 350)
+Constraint.MaxSize = Vector2.new(1150, 750)
+Constraint.Parent = Main
+
 local Scale = Instance.new("UIScale")
-Scale.Scale = math.clamp(
-    workspace.CurrentCamera.ViewportSize.X / 650,
-    0.65,
-    1
-)
+Scale.Scale = 1
 Scale.Parent = Main
 
--- Sidebar
-local Sidebar = Instance.new("Frame")
-Sidebar.Size = UDim2.new(0, 145, 1, 0)
-Sidebar.BackgroundColor3 = Colors.Sidebar
-Sidebar.BorderSizePixel = 0
-Sidebar.Parent = Main
+-- SIDEBAR
 
-local SideCorner = Instance.new("UICorner")
-SideCorner.CornerRadius = UDim.new(0, 14)
-SideCorner.Parent = Sidebar
+local Sidebar = create("Frame", {
+    Size = UDim2.new(0.24, 0, 1, 0),
+    BackgroundColor3 = C.Sidebar,
+    BorderSizePixel = 0
+}, Main)
 
-local Logo = Instance.new("TextLabel")
-Logo.Size = UDim2.new(1, -15, 0, 45)
-Logo.Position = UDim2.fromOffset(10, 15)
-Logo.BackgroundTransparency = 1
-Logo.Text = "TVL HUB"
-Logo.TextColor3 = Colors.Purple
-Logo.TextSize = 22
-Logo.Font = Enum.Font.GothamBold
-Logo.Parent = Sidebar
+corner(Sidebar, 16)
 
-local SubLogo = Instance.new("TextLabel")
-SubLogo.Size = UDim2.new(1, 0, 0, 20)
-SubLogo.Position = UDim2.fromOffset(0, 52)
-SubLogo.BackgroundTransparency = 1
-SubLogo.Text = "FISH IT EDITION"
-SubLogo.TextColor3 = Colors.Gray
-SubLogo.TextSize = 9
-SubLogo.Font = Enum.Font.GothamBold
-SubLogo.Parent = Sidebar
+create("TextLabel", {
+    Size = UDim2.new(1, 0, 0, 75),
+    Position = UDim2.fromOffset(0, 12),
+    BackgroundTransparency = 1,
+    Text = "♛",
+    TextColor3 = C.Purple,
+    TextSize = 55,
+    Font = Enum.Font.GothamBold
+}, Sidebar)
 
--- Navigation
-local Navigation = Instance.new("Frame")
-Navigation.Size = UDim2.new(1, -14, 1, -100)
-Navigation.Position = UDim2.fromOffset(7, 90)
-Navigation.BackgroundTransparency = 1
-Navigation.Parent = Sidebar
+create("TextLabel", {
+    Size = UDim2.new(1, 0, 0, 35),
+    Position = UDim2.fromOffset(0, 82),
+    BackgroundTransparency = 1,
+    Text = "TVL HUB",
+    TextColor3 = C.White,
+    TextSize = 25,
+    Font = Enum.Font.GothamBold
+}, Sidebar)
 
-local NavLayout = Instance.new("UIListLayout")
-NavLayout.Padding = UDim.new(0, 7)
-NavLayout.Parent = Navigation
+create("TextLabel", {
+    Size = UDim2.new(1, 0, 0, 25),
+    Position = UDim2.fromOffset(0, 115),
+    BackgroundTransparency = 1,
+    Text = "Fish It • Premium Script",
+    TextColor3 = C.Gray,
+    TextSize = 11,
+    Font = Enum.Font.Gotham
+}, Sidebar)
 
--- Content
-local Content = Instance.new("Frame")
-Content.Size = UDim2.new(1, -145, 1, 0)
-Content.Position = UDim2.fromOffset(145, 0)
-Content.BackgroundTransparency = 1
-Content.Parent = Main
+local Nav = create("Frame", {
+    Size = UDim2.new(1, -18, 0, 260),
+    Position = UDim2.fromOffset(9, 160),
+    BackgroundTransparency = 1
+}, Sidebar)
 
-local Header = Instance.new("TextLabel")
-Header.Size = UDim2.new(1, -30, 0, 45)
-Header.Position = UDim2.fromOffset(15, 5)
-Header.BackgroundTransparency = 1
-Header.Text = "FISH IT  /  DASHBOARD"
-Header.TextColor3 = Colors.White
-Header.TextSize = 14
-Header.Font = Enum.Font.GothamBold
-Header.TextXAlignment = Enum.TextXAlignment.Left
-Header.Parent = Content
+local NavLayout = create("UIListLayout", {
+    Padding = UDim.new(0, 6),
+    SortOrder = Enum.SortOrder.LayoutOrder
+}, Nav)
 
-local Close = Instance.new("TextButton")
-Close.Size = UDim2.fromOffset(28, 28)
-Close.Position = UDim2.new(1, -38, 0, 12)
-Close.BackgroundColor3 = Colors.Panel
-Close.Text = "×"
-Close.TextColor3 = Colors.White
-Close.TextSize = 18
-Close.Parent = Content
+-- CONTENT
 
-Instance.new("UICorner", Close).CornerRadius = UDim.new(0, 7)
+local Content = create("Frame", {
+    Size = UDim2.new(0.76, 0, 1, 0),
+    Position = UDim2.new(0.24, 0, 0, 0),
+    BackgroundTransparency = 1
+}, Main)
+
+local Header = create("Frame", {
+    Size = UDim2.new(1, 0, 0, 48),
+    BackgroundTransparency = 1
+}, Content)
+
+create("TextLabel", {
+    Size = UDim2.new(0.8, 0, 1, 0),
+    Position = UDim2.fromOffset(20, 0),
+    BackgroundTransparency = 1,
+    Text = "◈   Roblox    |    Fish It",
+    TextColor3 = C.White,
+    TextSize = 13,
+    Font = Enum.Font.GothamBold,
+    TextXAlignment = Enum.TextXAlignment.Left
+}, Header)
+
+local Close = create("TextButton", {
+    Size = UDim2.fromOffset(35, 35),
+    Position = UDim2.new(1, -45, 0, 6),
+    BackgroundColor3 = C.Panel,
+    Text = "×",
+    TextColor3 = C.White,
+    TextSize = 22,
+    Font = Enum.Font.Gotham
+}, Header)
+corner(Close, 8)
 
 Close.MouseButton1Click:Connect(function()
     GUI:Destroy()
 end)
 
-local Page = Instance.new("ScrollingFrame")
-Page.Size = UDim2.new(1, -30, 1, -65)
-Page.Position = UDim2.fromOffset(15, 55)
-Page.BackgroundTransparency = 1
-Page.BorderSizePixel = 0
-Page.ScrollBarThickness = 2
-Page.ScrollBarImageColor3 = Colors.Purple
-Page.AutomaticCanvasSize = Enum.AutomaticSize.Y
-Page.CanvasSize = UDim2.new()
-Page.Parent = Content
+local Page = create("ScrollingFrame", {
+    Size = UDim2.new(1, -25, 1, -65),
+    Position = UDim2.fromOffset(15, 55),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    ScrollBarThickness = 3,
+    ScrollBarImageColor3 = C.Purple,
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    CanvasSize = UDim2.new()
+}, Content)
 
-local PageLayout = Instance.new("UIListLayout")
-PageLayout.Padding = UDim.new(0, 10)
-PageLayout.Parent = Page
+local Layout = create("UIListLayout", {
+    Padding = UDim.new(0, 10)
+}, Page)
 
-local function CreateLabel(text, size, color)
-    local label = Instance.new("TextLabel")
-    label.Size = UDim2.new(1, -5, 0, size)
-    label.BackgroundTransparency = 1
-    label.Text = text
-    label.TextColor3 = color or Colors.White
-    label.TextSize = 14
-    label.Font = Enum.Font.GothamBold
-    label.TextXAlignment = Enum.TextXAlignment.Left
-    label.Parent = Page
-    return label
+local Padding = create("UIPadding", {
+    PaddingBottom = UDim.new(0, 12)
+}, Page)
+
+local function label(parent, text, size, color, height)
+    return create("TextLabel", {
+        Size = UDim2.new(1, -10, 0, height or 30),
+        BackgroundTransparency = 1,
+        Text = text,
+        TextColor3 = color or C.White,
+        TextSize = size or 14,
+        Font = Enum.Font.GothamBold,
+        TextXAlignment = Enum.TextXAlignment.Left
+    }, parent)
 end
 
-local function CreateCard(text)
-    local card = Instance.new("Frame")
-    card.Size = UDim2.new(1, -5, 0, 60)
-    card.BackgroundColor3 = Colors.Panel
-    card.BorderSizePixel = 0
-    card.Parent = Page
-
-    Instance.new("UICorner", card).CornerRadius =
-        UDim.new(0, 9)
-
-    local title = Instance.new("TextLabel")
-    title.Size = UDim2.new(1, -20, 1, 0)
-    title.Position = UDim2.fromOffset(12, 0)
-    title.BackgroundTransparency = 1
-    title.Text = text
-    title.TextColor3 = Colors.White
-    title.TextSize = 13
-    title.Font = Enum.Font.GothamMedium
-    title.TextXAlignment = Enum.TextXAlignment.Left
-    title.Parent = card
-
-    return card
+local function card(parent, height)
+    local f = create("Frame", {
+        Size = UDim2.new(1, -5, 0, height or 55),
+        BackgroundColor3 = C.Panel,
+        BorderSizePixel = 0
+    }, parent)
+    corner(f, 10)
+    stroke(f, C.PurpleDark, 0.8)
+    return f
 end
 
-local function CreateToggle(text)
-    local card = CreateCard(text)
+local function toggle(parent, title)
+    local f = card(parent, 43)
 
-    local button = Instance.new("TextButton")
-    button.Size = UDim2.fromOffset(43, 23)
-    button.Position = UDim2.new(1, -55, 0.5, -11)
-    button.BackgroundColor3 = Colors.Gray
-    button.Text = ""
-    button.Parent = card
+    label(f, title, 12, C.White, 43).Position =
+        UDim2.fromOffset(12, 0)
 
-    Instance.new("UICorner", button).CornerRadius =
-        UDim.new(1, 0)
+    local button = create("TextButton", {
+        Size = UDim2.fromOffset(42, 23),
+        Position = UDim2.new(1, -53, 0.5, -11),
+        BackgroundColor3 = Color3.fromRGB(53, 50, 63),
+        Text = ""
+    }, f)
+
+    corner(button, 20)
+
+    local knob = create("Frame", {
+        Size = UDim2.fromOffset(17, 17),
+        Position = UDim2.fromOffset(3, 3),
+        BackgroundColor3 = C.White
+    }, button)
+
+    corner(knob, 20)
 
     local enabled = false
 
@@ -216,84 +238,159 @@ local function CreateToggle(text)
         enabled = not enabled
 
         TweenService:Create(button, TweenInfo.new(0.2), {
-            BackgroundColor3 = enabled and Colors.Purple
-                or Colors.Gray
+            BackgroundColor3 = enabled and C.Purple
+                or Color3.fromRGB(53, 50, 63)
+        }):Play()
+
+        TweenService:Create(knob, TweenInfo.new(0.2), {
+            Position = enabled
+                and UDim2.fromOffset(22, 3)
+                or UDim2.fromOffset(3, 3)
         }):Play()
     end)
+
+    return button
 end
 
-local Pages = {
-    HOME = function()
-        CreateLabel("Welcome to TVL HUB", 35, Colors.Purple)
-        CreateCard("Fish It Edition")
-        CreateCard("Version 1.0")
-        CreateCard("Interface successfully loaded")
-    end,
-
-    FISHING = function()
-        CreateLabel("FISHING SETTINGS", 35)
-        CreateToggle("Fishing Interface")
-        CreateToggle("Show Fishing Status")
-    end,
-
-    ["AUTO FARM"] = function()
-        CreateLabel("AUTOMATION", 35)
-        CreateToggle("Auto Farm Interface")
-        CreateToggle("Auto Sell Interface")
-    end,
-
-    TELEPORT = function()
-        CreateLabel("TELEPORT", 35)
-        CreateCard("Teleport module - Coming Soon")
-    end,
-
-    PLAYER = function()
-        CreateLabel("PLAYER SETTINGS", 35)
-        CreateToggle("Player Information")
-    end,
-
-    SETTINGS = function()
-        CreateLabel("SETTINGS", 35)
-        CreateToggle("UI Effects")
-        CreateCard("TVL HUB | Fish It")
-    end
-}
-
-local function OpenPage(name)
+local function clearPage()
     for _, child in ipairs(Page:GetChildren()) do
-        if child ~= PageLayout then
+        if child ~= Layout and child ~= Padding then
             child:Destroy()
         end
     end
+end
 
-    Header.Text = "FISH IT  /  " .. name
+local function createHome()
+    clearPage()
 
-    if Pages[name] then
-        Pages[name]()
+    label(Page, "♛   Welcome to TVL HUB", 22, C.White, 35)
+    label(Page, "Enjoy your fishing journey! 💜", 12, C.Gray, 25)
+
+    local hero = card(Page, 100)
+
+    label(hero, "🎣   Fish It", 18, C.White, 30).Position =
+        UDim2.fromOffset(15, 12)
+
+    label(hero, "Auto Farm • Teleport • More Features", 11, C.Gray, 25).Position =
+        UDim2.fromOffset(15, 43)
+
+    label(hero, "TVL HUB  •  VERSION 1.1", 11, C.Purple, 25).Position =
+        UDim2.fromOffset(15, 68)
+
+    label(Page, "AUTO FARM", 14, C.Purple, 25)
+    toggle(Page, "Auto Cast")
+    toggle(Page, "Auto Reel")
+    toggle(Page, "Auto Sell")
+    toggle(Page, "Auto Equip Best Rod")
+
+    label(Page, "TELEPORT", 14, C.Purple, 25)
+    toggle(Page, "Spawn")
+    toggle(Page, "Shop")
+    toggle(Page, "AFK Area")
+    toggle(Page, "The Kraken")
+
+    local footer = card(Page, 45)
+    label(footer, "ⓘ   TVL HUB — Fish It", 12, C.White, 22).Position =
+        UDim2.fromOffset(12, 2)
+    label(footer, "Fish more. Earn more. Have fun!", 10, C.Gray, 18).Position =
+        UDim2.fromOffset(12, 23)
+end
+
+local function createOther(name)
+    clearPage()
+    label(Page, name, 20, C.Purple, 35)
+
+    if name == "AUTO FARM" then
+        toggle(Page, "Auto Cast Interface")
+        toggle(Page, "Auto Reel Interface")
+        toggle(Page, "Auto Sell Interface")
+        toggle(Page, "Auto Equip Best Rod Interface")
+    elseif name == "TELEPORT" then
+        card(Page, 55)
+        label(Page, "Teleport options coming soon", 12, C.Gray, 55)
+    elseif name == "PLAYER" then
+        toggle(Page, "Player Information")
+    elseif name == "MISC" then
+        toggle(Page, "UI Effects")
+    elseif name == "SETTINGS" then
+        toggle(Page, "Compact Mode")
+        toggle(Page, "Animations")
     end
 end
 
-for name in pairs(Pages) do
-    local button = Instance.new("TextButton")
-    button.Size = UDim2.new(1, 0, 0, 35)
-    button.BackgroundColor3 = Colors.Panel
-    button.BackgroundTransparency = 1
-    button.Text = name
-    button.TextColor3 = Colors.Gray
-    button.TextSize = 11
-    button.Font = Enum.Font.GothamBold
-    button.Parent = Navigation
+-- NAVIGATION
 
-    Instance.new("UICorner", button).CornerRadius =
-        UDim.new(0, 7)
+local tabs = {
+    {"⌂", "Home"},
+    {"♧", "Auto Farm"},
+    {"●", "Teleport"},
+    {"♙", "Player"},
+    {"★", "Misc"},
+    {"⚙", "Settings"}
+}
+
+for index, data in ipairs(tabs) do
+    local icon, name = data[1], data[2]
+
+    local button = create("TextButton", {
+        Size = UDim2.new(1, 0, 0, 40),
+        BackgroundColor3 = C.Sidebar,
+        BackgroundTransparency = 1,
+        Text = icon .. "     " .. name,
+        TextColor3 = C.Gray,
+        TextSize = 12,
+        Font = Enum.Font.GothamBold,
+        LayoutOrder = index
+    }, Nav)
+
+    corner(button, 9)
 
     button.MouseButton1Click:Connect(function()
-        OpenPage(name)
+        for _, item in ipairs(Nav:GetChildren()) do
+            if item:IsA("TextButton") then
+                item.BackgroundTransparency = 1
+                item.TextColor3 = C.Gray
+            end
+        end
+
+        button.BackgroundColor3 = C.PurpleDark
+        button.BackgroundTransparency = 0
+        button.TextColor3 = C.White
+
+        if name == "Home" then
+            createHome()
+        else
+            createOther(string.upper(name))
+        end
     end)
+
+    if name == "Home" then
+        button.BackgroundColor3 = C.PurpleDark
+        button.BackgroundTransparency = 0
+        button.TextColor3 = C.White
+    end
 end
 
-OpenPage("HOME")
+-- STATUS
 
-TVL.Loaded = true
+local Status = card(Sidebar, 65)
+Status.Size = UDim2.new(1, -20, 0, 65)
+Status.Position = UDim2.new(0, 10, 1, -78)
+Status.AnchorPoint = Vector2.new(0, 0)
 
-print("TVL HUB v1.0 loaded successfully")
+create("Frame", {
+    Size = UDim2.fromOffset(12, 12),
+    Position = UDim2.fromOffset(12, 15),
+    BackgroundColor3 = C.Green,
+    BorderSizePixel = 0
+}, Status)
+
+label(Status, "Status", 11, C.Gray, 20).Position =
+    UDim2.fromOffset(32, 8)
+
+label(Status, "Ready to use!", 11, C.Purple, 20).Position =
+    UDim2.fromOffset(32, 29)
+
+createHome()
+
+print("TVL HUB v1.1 GUI loaded")
