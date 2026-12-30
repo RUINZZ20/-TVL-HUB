@@ -1,22 +1,20 @@
 
 --[[
-    TVL HUB v2.1
-    PREMIUM UI REDESIGN
+    TVL HUB v3.0
+    GAME AUTOMATION HUB
     BLACK x NEON PURPLE
-    ANDROID FRIENDLY
-    UI / DEMO ONLY
+    ANDROID UI
+    CONFIGURATION UI PROTOTYPE
 ]]
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 
--- CLEAN OLD GUI
 local parent
 pcall(function()
     parent = gethui()
 end)
-
 if not parent then
     parent = player:WaitForChild("PlayerGui")
 end
@@ -26,373 +24,507 @@ pcall(function()
     if old then old:Destroy() end
 end)
 
--- COLORS
 local C = {
-    bg = Color3.fromRGB(9, 7, 15),
-    panel = Color3.fromRGB(19, 15, 28),
-    card = Color3.fromRGB(29, 22, 42),
-    purple = Color3.fromRGB(157, 45, 255),
-    bright = Color3.fromRGB(190, 90, 255),
-    white = Color3.fromRGB(245, 240, 255),
-    muted = Color3.fromRGB(155, 145, 170),
-    green = Color3.fromRGB(65, 235, 120)
+    bg = Color3.fromRGB(12,10,16),
+    panel = Color3.fromRGB(22,18,28),
+    card = Color3.fromRGB(32,26,40),
+    purple = Color3.fromRGB(155,45,255),
+    bright = Color3.fromRGB(190,100,255),
+    white = Color3.fromRGB(245,240,255),
+    muted = Color3.fromRGB(155,145,165),
+    green = Color3.fromRGB(60,220,120),
+    orange = Color3.fromRGB(255,110,40)
 }
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "TVL_HUB"
 gui.ResetOnSpawn = false
-gui.IgnoreGuiInset = true
 gui.DisplayOrder = 999
 gui.Parent = parent
 
--- HELPERS
-local function corner(obj, radius)
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, radius)
-    c.Parent = obj
+local scale = 0.75
+
+local function create(class, props, parentObj)
+    local obj = Instance.new(class)
+    for k,v in pairs(props or {}) do
+        obj[k] = v
+    end
+    obj.Parent = parentObj
+    return obj
 end
 
-local function outline(obj, color, thickness)
-    local s = Instance.new("UIStroke")
-    s.Color = color
-    s.Thickness = thickness or 1
-    s.Parent = obj
+local function round(obj, radius)
+    create("UICorner", {
+        CornerRadius = UDim.new(0,radius or 8)
+    },obj)
 end
 
-local function label(parentObj, text, size, position, fontSize, color)
-    local t = Instance.new("TextLabel")
-    t.BackgroundTransparency = 1
-    t.Size = size
-    t.Position = position
-    t.Text = text
-    t.TextSize = fontSize
-    t.TextColor3 = color or C.white
-    t.Font = Enum.Font.GothamBold
-    t.TextXAlignment = Enum.TextXAlignment.Left
-    t.Parent = parentObj
-    return t
+local function stroke(obj, color)
+    create("UIStroke", {
+        Color = color or C.purple,
+        Thickness = 1
+    },obj)
 end
 
-local function button(parentObj, text, size, position)
-    local b = Instance.new("TextButton")
-    b.Size = size
-    b.Position = position
-    b.BackgroundColor3 = C.card
-    b.Text = text
-    b.TextColor3 = C.white
-    b.TextSize = 13
-    b.Font = Enum.Font.GothamBold
-    b.AutoButtonColor = true
-    b.Parent = parentObj
-    corner(b, 8)
+local function text(parentObj, value, size, position, font, color)
+    return create("TextLabel", {
+        BackgroundTransparency = 1,
+        Size = size,
+        Position = position,
+        Text = value,
+        TextColor3 = color or C.white,
+        TextSize = font or 13,
+        Font = Enum.Font.GothamBold,
+        TextXAlignment = Enum.TextXAlignment.Left
+    },parentObj)
+end
+
+local function makeButton(parentObj, value, size, position)
+    local b = create("TextButton", {
+        Size = size,
+        Position = position,
+        BackgroundColor3 = C.card,
+        Text = value,
+        TextColor3 = C.white,
+        TextSize = 12,
+        Font = Enum.Font.GothamBold,
+        AutoButtonColor = true
+    },parentObj)
+    round(b,7)
     return b
 end
 
 -- MAIN WINDOW
-local main = Instance.new("Frame")
-main.Name = "Main"
-main.Size = UDim2.new(0, 650, 0, 410)
-main.Position = UDim2.new(0.5, -325, 0.5, -205)
-main.BackgroundColor3 = C.bg
-main.BorderSizePixel = 0
-main.Parent = gui
-corner(main, 13)
-outline(main, C.purple, 2)
+local main = create("Frame", {
+    Name = "Main",
+    Size = UDim2.new(0,760,0,460),
+    Position = UDim2.new(0.5,-380,0.5,-230),
+    BackgroundColor3 = C.bg,
+    BorderSizePixel = 0
+},gui)
+
+round(main,12)
+stroke(main)
+
+local uiScale = create("UIScale", {
+    Scale = scale
+},main)
 
 -- HEADER
-local header = Instance.new("Frame")
-header.Size = UDim2.new(1, 0, 0, 53)
-header.BackgroundColor3 = C.panel
-header.BorderSizePixel = 0
-header.Parent = main
-corner(header, 12)
+local header = create("Frame", {
+    Size = UDim2.new(1,0,0,48),
+    BackgroundColor3 = C.panel,
+    BorderSizePixel = 0
+},main)
+round(header,10)
 
-local crown = label(
-    header, "♛",
-    UDim2.new(0, 48, 1, 0),
-    UDim2.new(0, 12, 0, 0), 34, C.bright
-)
-crown.TextXAlignment = Enum.TextXAlignment.Center
+text(header,"♛  TVL HUB v3.0",
+    UDim2.new(0,240,1,0),
+    UDim2.new(0,15,0,0),18,C.bright)
 
-label(
-    header, "TVL HUB v2.1",
-    UDim2.new(0, 200, 0, 30),
-    UDim2.new(0, 65, 0, 7), 18, C.white
-)
+text(header,"GAME AUTOMATION CONTROL PANEL",
+    UDim2.new(0,280,1,0),
+    UDim2.new(0,250,0,0),10,C.muted)
 
-label(
-    header, "ZENITH STYLE  •  PREMIUM",
-    UDim2.new(0, 220, 0, 18),
-    UDim2.new(0, 66, 0, 29), 9, C.muted
-)
+local minimize = makeButton(header,"—",
+    UDim2.new(0,32,0,30),
+    UDim2.new(1,-75,0,9))
 
-local minimize = button(
-    header, "—",
-    UDim2.new(0, 32, 0, 32),
-    UDim2.new(1, -78, 0, 10)
-)
-
-local close = button(
-    header, "×",
-    UDim2.new(0, 32, 0, 32),
-    UDim2.new(1, -39, 0, 10)
-)
+local close = makeButton(header,"×",
+    UDim2.new(0,32,0,30),
+    UDim2.new(1,-38,0,9))
 
 -- SIDEBAR
-local sidebar = Instance.new("Frame")
-sidebar.Position = UDim2.new(0, 0, 0, 53)
-sidebar.Size = UDim2.new(0, 145, 1, -53)
-sidebar.BackgroundColor3 = C.panel
-sidebar.BorderSizePixel = 0
-sidebar.Parent = main
+local sidebar = create("Frame", {
+    Position = UDim2.new(0,0,0,48),
+    Size = UDim2.new(0,175,1,-48),
+    BackgroundColor3 = C.panel,
+    BorderSizePixel = 0
+},main)
 
-local brand = label(
-    sidebar, "♛  TVL HUB",
-    UDim2.new(1, -18, 0, 40),
-    UDim2.new(0, 13, 0, 13), 17, C.bright
-)
+local search = create("TextBox", {
+    Position = UDim2.new(0,10,0,12),
+    Size = UDim2.new(1,-20,0,36),
+    BackgroundColor3 = C.card,
+    Text = "",
+    PlaceholderText = "⌕  Search feature...",
+    PlaceholderColor3 = C.muted,
+    TextColor3 = C.white,
+    TextSize = 11,
+    Font = Enum.Font.Gotham,
+    ClearTextOnFocus = false
+},sidebar)
+round(search,8)
 
-local navArea = Instance.new("Frame")
-navArea.Position = UDim2.new(0, 8, 0, 65)
-navArea.Size = UDim2.new(1, -16, 0, 220)
-navArea.BackgroundTransparency = 1
-navArea.Parent = sidebar
+local navScroll = create("ScrollingFrame", {
+    Position = UDim2.new(0,5,0,58),
+    Size = UDim2.new(1,-10,1,-68),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    ScrollBarThickness = 2,
+    CanvasSize = UDim2.new(0,0,0,0)
+},sidebar)
 
-local pages = {
-    {"⌂", "Home"},
-    {"▣", "Scripts"},
-    {"</>", "Editor"},
-    {"⚙", "Settings"}
-}
-
-local selectedPage = "Home"
-local navButtons = {}
+local navLayout = create("UIListLayout", {
+    Padding = UDim.new(0,6),
+    SortOrder = Enum.SortOrder.LayoutOrder
+},navScroll)
 
 -- CONTENT
-local content = Instance.new("Frame")
-content.Position = UDim2.new(0, 145, 0, 53)
-content.Size = UDim2.new(1, -145, 1, -75)
-content.BackgroundTransparency = 1
-content.Parent = main
+local content = create("Frame", {
+    Position = UDim2.new(0,175,0,48),
+    Size = UDim2.new(1,-175,1,-48),
+    BackgroundColor3 = C.bg,
+    BorderSizePixel = 0
+},main)
 
-local status = label(
-    main, "●  STATUS: READY",
-    UDim2.new(0, 180, 0, 22),
-    UDim2.new(0, 14, 1, -24), 10, C.green
-)
+local pageHeader = text(content,"Main",
+    UDim2.new(1,-30,0,35),
+    UDim2.new(0,18,0,10),19,C.white)
 
-label(
-    main, "♥ Made with love by TVL Team",
-    UDim2.new(0, 190, 0, 22),
-    UDim2.new(1, -205, 1, -24), 9, C.muted
-)
+local accent = create("Frame", {
+    Position = UDim2.new(0,0,0,12),
+    Size = UDim2.new(0,4,0,23),
+    BackgroundColor3 = C.orange,
+    BorderSizePixel = 0
+},content)
+round(accent,3)
 
--- PAGE CONTENT
-local function clearContent()
-    for _, v in ipairs(content:GetChildren()) do
-        v:Destroy()
+local pageScroll = create("ScrollingFrame", {
+    Position = UDim2.new(0,10,0,50),
+    Size = UDim2.new(1,-20,1,-65),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    ScrollBarThickness = 3,
+    CanvasSize = UDim2.new(0,0,0,0)
+},content)
+
+local pageLayout = create("UIListLayout", {
+    Padding = UDim.new(0,8),
+    SortOrder = Enum.SortOrder.LayoutOrder
+},pageScroll)
+
+pageLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+    pageScroll.CanvasSize = UDim2.new(
+        0,0,0,pageLayout.AbsoluteContentSize.Y+15
+    )
+end)
+
+-- FEATURE DATA
+local categories = {
+    "Main",
+    "Favorite",
+    "Teleport",
+    "Shop",
+    "Automation",
+    "Event",
+    "Trade",
+    "Webhook",
+    "Skin Features",
+    "Settings"
+}
+
+local icons = {
+    Main = "⌂",
+    Favorite = "★",
+    Teleport = "✣",
+    Shop = "🛒",
+    Automation = "▶",
+    Event = "♛",
+    Trade = "⇄",
+    Webhook = "➤",
+    ["Skin Features"] = "◈",
+    Settings = "⚙"
+}
+
+local activePage = "Main"
+local favorites = {}
+local values = {}
+
+local navButtons = {}
+
+-- CLEAR PAGE
+local function clearPage()
+    for _,v in ipairs(pageScroll:GetChildren()) do
+        if v:IsA("Frame") or v:IsA("TextLabel") then
+            v:Destroy()
+        end
     end
 end
 
-local function makeToggle(parentObj, title, description, y)
-    local card = Instance.new("Frame")
-    card.Size = UDim2.new(0.47, 0, 0, 57)
-    card.Position = UDim2.new(0, 15, 0, y)
-    card.BackgroundColor3 = C.card
-    card.BorderSizePixel = 0
-    card.Parent = parentObj
-    corner(card, 9)
+local function addSection(title)
+    local section = create("TextLabel", {
+        Size = UDim2.new(1,-10,0,32),
+        BackgroundTransparency = 1,
+        Text = title,
+        TextColor3 = C.bright,
+        TextSize = 13,
+        Font = Enum.Font.GothamBold,
+        TextXAlignment = Enum.TextXAlignment.Left
+    },pageScroll)
+    return section
+end
 
-    label(
-        card, title,
-        UDim2.new(1, -65, 0, 22),
-        UDim2.new(0, 12, 0, 6), 12, C.white
+local function addToggle(name, description)
+    local card = create("Frame", {
+        Size = UDim2.new(1,-8,0,60),
+        BackgroundColor3 = C.card,
+        BorderSizePixel = 0
+    },pageScroll)
+    round(card,8)
+
+    text(card,name,
+        UDim2.new(0.65,0,0,25),
+        UDim2.new(0,12,0,5),12,C.white)
+
+    text(card,description,
+        UDim2.new(0.7,0,0,20),
+        UDim2.new(0,12,0,32),9,C.muted)
+
+    values[name] = values[name] or false
+
+    local toggle = makeButton(
+        card,
+        values[name] and "ON" or "OFF",
+        UDim2.new(0,55,0,29),
+        UDim2.new(1,-68,0.5,-14)
     )
 
-    label(
-        card, description,
-        UDim2.new(1, -65, 0, 17),
-        UDim2.new(0, 12, 0, 29), 9, C.muted
-    )
-
-    local active = false
-
-    local toggle = button(
-        card, "OFF",
-        UDim2.new(0, 43, 0, 25),
-        UDim2.new(1, -53, 0.5, -12)
-    )
+    toggle.BackgroundColor3 =
+        values[name] and C.purple or C.panel
 
     toggle.Activated:Connect(function()
-        active = not active
-        toggle.Text = active and "ON" or "OFF"
-        toggle.BackgroundColor3 = active and C.purple or C.panel
+        values[name] = not values[name]
+        toggle.Text = values[name] and "ON" or "OFF"
+        toggle.BackgroundColor3 =
+            values[name] and C.purple or C.panel
+    end)
+
+    local fav = makeButton(
+        card,
+        favorites[name] and "★" or "☆",
+        UDim2.new(0,27,0,27),
+        UDim2.new(1,-100,0.5,-13)
+    )
+
+    fav.Activated:Connect(function()
+        favorites[name] = not favorites[name]
+        fav.Text = favorites[name] and "★" or "☆"
     end)
 end
 
+local function addDropdown(name, options)
+    local card = create("Frame", {
+        Size = UDim2.new(1,-8,0,55),
+        BackgroundColor3 = C.card,
+        BorderSizePixel = 0
+    },pageScroll)
+    round(card,8)
+
+    text(card,name,
+        UDim2.new(0.45,0,1,0),
+        UDim2.new(0,12,0,0),12,C.white)
+
+    local index = 1
+
+    local select = makeButton(
+        card,options[index].."  ▾",
+        UDim2.new(0,210,0,35),
+        UDim2.new(1,-225,0.5,-17)
+    )
+
+    select.Activated:Connect(function()
+        index = index % #options + 1
+        select.Text = options[index].."  ▾"
+        values[name] = options[index]
+    end)
+
+    values[name] = options[index]
+end
+
+local function addInput(name, default)
+    local card = create("Frame", {
+        Size = UDim2.new(1,-8,0,55),
+        BackgroundColor3 = C.card,
+        BorderSizePixel = 0
+    },pageScroll)
+    round(card,8)
+
+    text(card,name,
+        UDim2.new(0.45,0,1,0),
+        UDim2.new(0,12,0,0),12,C.white)
+
+    local input = create("TextBox", {
+        Size = UDim2.new(0,190,0,34),
+        Position = UDim2.new(1,-205,0.5,-17),
+        BackgroundColor3 = C.panel,
+        Text = tostring(default),
+        TextColor3 = C.white,
+        TextSize = 12,
+        Font = Enum.Font.Gotham,
+        ClearTextOnFocus = false
+    },card)
+    round(input,7)
+
+    values[name] = default
+
+    input.FocusLost:Connect(function()
+        local number = tonumber(input.Text)
+        if number then
+            values[name] = number
+        else
+            input.Text = tostring(values[name])
+        end
+    end)
+end
+
+-- PAGE BUILDER
 local function showPage(page)
-    selectedPage = page
-    clearContent()
+    activePage = page
+    pageHeader.Text = page
+    clearPage()
 
-    if page == "Home" then
-        label(
-            content, "Welcome to",
-            UDim2.new(0, 300, 0, 28),
-            UDim2.new(0, 18, 0, 12), 19, C.white
-        )
+    if page == "Main" then
+        addSection("GENERAL CONFIGURATION")
+        addDropdown("Mode",{"Perfect","Normal","Custom"})
+        addInput("Complete Delay",0.2)
+        addDropdown("Preset",{"Default","Preset A","Preset B"})
+        addSection("MAIN CONTROLS")
+        addToggle("Instant Mode","Configuration toggle")
+        addToggle("Visual Mode","Configuration toggle")
+        addToggle("Advanced Mode","Configuration toggle")
 
-        label(
-            content, "TVL HUB!",
-            UDim2.new(0, 300, 0, 35),
-            UDim2.new(0, 18, 0, 38), 26, C.bright
-        )
+    elseif page == "Favorite" then
+        addSection("YOUR FAVORITES")
+        local found = false
+        for name,_ in pairs(favorites) do
+            if favorites[name] then
+                addToggle(name,"Saved favorite configuration")
+                found = true
+            end
+        end
+        if not found then
+            addSection("No favorites yet. Tap ☆ on a feature.")
+        end
 
-        local banner = Instance.new("Frame")
-        banner.Position = UDim2.new(0, 15, 0, 80)
-        banner.Size = UDim2.new(1, -30, 0, 90)
-        banner.BackgroundColor3 = C.card
-        banner.BorderSizePixel = 0
-        banner.Parent = content
-        corner(banner, 10)
-        outline(banner, Color3.fromRGB(70, 35, 105), 1)
+    elseif page == "Teleport" then
+        addSection("LOCATION CONFIGURATION")
+        addDropdown("Destination",{"Spawn","Area A","Area B","Area C"})
+        addToggle("Save Location","Store a test location")
+        addToggle("Auto Return","Configuration toggle")
 
-        label(
-            banner, "♛",
-            UDim2.new(0, 90, 1, 0),
-            UDim2.new(1, -100, 0, 0), 65, C.purple
-        )
+    elseif page == "Shop" then
+        addSection("SHOP CONFIGURATION")
+        addToggle("Auto Purchase","Configuration toggle")
+        addToggle("Purchase Notifications","Configuration toggle")
+        addInput("Purchase Delay",1)
 
-        label(
-            banner, "BLACK x NEON PURPLE",
-            UDim2.new(0, 260, 0, 24),
-            UDim2.new(0, 16, 0, 17), 14, C.bright
-        )
+    elseif page == "Automation" then
+        addSection("AUTOMATION CONFIGURATION")
+        addToggle("Auto Start","Configuration toggle")
+        addToggle("Auto Collect","Configuration toggle")
+        addToggle("Auto Repeat","Configuration toggle")
+        addToggle("Auto Reconnect","Configuration toggle")
+        addInput("Action Delay",1)
 
-        label(
-            banner, "Your personal script workspace",
-            UDim2.new(0, 270, 0, 20),
-            UDim2.new(0, 16, 0, 48), 11, C.white
-        )
+    elseif page == "Event" then
+        addSection("EVENT CONFIGURATION")
+        addToggle("Event Notifications","Configuration toggle")
+        addToggle("Event Reminder","Configuration toggle")
+        addDropdown("Event Mode",{"Manual","Scheduled","Custom"})
 
-        label(
-            content, "QUICK FEATURES",
-            UDim2.new(0, 250, 0, 24),
-            UDim2.new(0, 17, 0, 184), 14, C.white
-        )
+    elseif page == "Trade" then
+        addSection("TRADE CONFIGURATION")
+        addToggle("Trade Notifications","Configuration toggle")
+        addToggle("Trade Confirmation","Configuration toggle")
+        addDropdown("Trade Mode",{"Manual","Confirm First"})
 
-        makeToggle(content, "Lua Editor", "Editor interface", 215)
-        makeToggle(content, "Dark Theme", "Visual theme", 215)
+    elseif page == "Webhook" then
+        addSection("WEBHOOK CONFIGURATION")
+        addInput("Notification Delay",1)
+        addToggle("Enable Notifications","Local UI setting")
+        addToggle("Event Alerts","Local UI setting")
 
-        local second = Instance.new("Frame")
-        second.Size = UDim2.new(1, 0, 0, 1)
-        second.BackgroundTransparency = 1
-        second.Parent = content
-
-    elseif page == "Scripts" then
-        label(
-            content, "SCRIPT LIBRARY",
-            UDim2.new(1, -30, 0, 35),
-            UDim2.new(0, 18, 0, 15), 19, C.bright
-        )
-
-        label(
-            content, "Your local workspace",
-            UDim2.new(1, -30, 0, 25),
-            UDim2.new(0, 18, 0, 52), 11, C.muted
-        )
-
-        local info = Instance.new("Frame")
-        info.Position = UDim2.new(0, 18, 0, 95)
-        info.Size = UDim2.new(1, -36, 0, 70)
-        info.BackgroundColor3 = C.card
-        info.Parent = content
-        corner(info, 9)
-
-        label(
-            info, "No scripts added yet",
-            UDim2.new(1, -20, 0, 28),
-            UDim2.new(0, 12, 0, 10), 13, C.white
-        )
-
-        label(
-            info, "Add your own Lua test files.",
-            UDim2.new(1, -20, 0, 20),
-            UDim2.new(0, 12, 0, 37), 10, C.muted
-        )
-
-    elseif page == "Editor" then
-        label(
-            content, "LUA EDITOR",
-            UDim2.new(1, -30, 0, 35),
-            UDim2.new(0, 18, 0, 12), 19, C.bright
-        )
-
-        local editor = Instance.new("TextBox")
-        editor.Position = UDim2.new(0, 18, 0, 55)
-        editor.Size = UDim2.new(1, -36, 0, 220)
-        editor.BackgroundColor3 = C.panel
-        editor.TextColor3 = C.white
-        editor.PlaceholderColor3 = C.muted
-        editor.PlaceholderText = "-- Write Lua test code here"
-        editor.Text = ""
-        editor.TextSize = 13
-        editor.Font = Enum.Font.Code
-        editor.TextXAlignment = Enum.TextXAlignment.Left
-        editor.TextYAlignment = Enum.TextYAlignment.Top
-        editor.MultiLine = true
-        editor.ClearTextOnFocus = false
-        editor.Parent = content
-        corner(editor, 9)
-        outline(editor, C.purple, 1)
-
-        label(
-            content, "Sandbox editor UI • No game exploit execution",
-            UDim2.new(1, -30, 0, 25),
-            UDim2.new(0, 18, 0, 283), 10, C.muted
-        )
+    elseif page == "Skin Features" then
+        addSection("VISUAL CONFIGURATION")
+        addToggle("Neon Effects","UI appearance")
+        addToggle("Glow Effects","UI appearance")
+        addDropdown("Accent Color",{"Purple","Blue","Pink"})
 
     elseif page == "Settings" then
-        label(
-            content, "SETTINGS",
-            UDim2.new(1, -30, 0, 35),
-            UDim2.new(0, 18, 0, 15), 20, C.bright
+        addSection("INTERFACE SETTINGS")
+        addInput("UI Scale (%)",75)
+        addSection("WINDOW SIZE")
+        local minus = makeButton(
+            pageScroll,"−",
+            UDim2.new(0,60,0,40),
+            UDim2.new(0,0,0,0)
+        )
+        local plus = makeButton(
+            pageScroll,"+",
+            UDim2.new(0,60,0,40),
+            UDim2.new(0,0,0,0)
+        )
+        local reset = makeButton(
+            pageScroll,"RESET",
+            UDim2.new(0,90,0,40),
+            UDim2.new(0,0,0,0)
         )
 
-        label(
-            content, "TVL HUB v2.1",
-            UDim2.new(1, -30, 0, 25),
-            UDim2.new(0, 18, 0, 58), 13, C.white
-        )
+        minus.Activated:Connect(function()
+            scale = math.max(0.5,scale-0.05)
+            uiScale.Scale = scale
+        end)
 
-        label(
-            content, "Theme: Black x Neon Purple\nBuild: Android UI\nStatus: Ready",
-            UDim2.new(1, -30, 0, 100),
-            UDim2.new(0, 18, 0, 95), 12, C.muted
-        )
+        plus.Activated:Connect(function()
+            scale = math.min(1.2,scale+0.05)
+            uiScale.Scale = scale
+        end)
+
+        reset.Activated:Connect(function()
+            scale = 0.75
+            uiScale.Scale = scale
+        end)
     end
 end
 
-for i, item in ipairs(pages) do
-    local b = button(
-        navArea,
-        item[1] .. "   " .. item[2],
-        UDim2.new(1, 0, 0, 40),
-        UDim2.new(0, 0, 0, (i - 1) * 48)
+-- NAVIGATION
+for i,name in ipairs(categories) do
+    local b = makeButton(
+        navScroll,
+        (icons[name] or "•").."   "..name,
+        UDim2.new(1,-5,0,40),
+        UDim2.new(0,0,0,0)
     )
 
-    navButtons[item[2]] = b
+    b.LayoutOrder = i
+    b.TextXAlignment = Enum.TextXAlignment.Left
+    b.TextSize = 12
+    b.BackgroundColor3 = name == "Main" and C.purple or C.card
+
+    navButtons[name] = b
 
     b.Activated:Connect(function()
-        for _, nav in pairs(navButtons) do
-            nav.BackgroundColor3 = C.card
+        for _,buttonObj in pairs(navButtons) do
+            buttonObj.BackgroundColor3 = C.card
         end
-
         b.BackgroundColor3 = C.purple
-        showPage(item[2])
+        showPage(name)
     end)
 end
 
--- DRAG MAIN WINDOW
+navScroll.CanvasSize = UDim2.new(0,0,0,#categories*46)
+
+-- SEARCH
+search:GetPropertyChangedSignal("Text"):Connect(function()
+    local query = string.lower(search.Text)
+    for name,b in pairs(navButtons) do
+        b.Visible = query == "" or
+            string.find(string.lower(name),query,1,true) ~= nil
+    end
+end)
+
+-- DRAG WINDOW
 local dragging = false
 local dragStart
 local startPos
@@ -411,10 +543,10 @@ UIS.InputChanged:Connect(function(input)
         input.UserInputType == Enum.UserInputType.Touch
         or input.UserInputType == Enum.UserInputType.MouseMovement
     ) then
-        local delta = input.Position - dragStart
+        local delta = input.Position-dragStart
         main.Position = UDim2.new(
-            startPos.X.Scale, startPos.X.Offset + delta.X,
-            startPos.Y.Scale, startPos.Y.Offset + delta.Y
+            startPos.X.Scale,startPos.X.Offset+delta.X,
+            startPos.Y.Scale,startPos.Y.Offset+delta.Y
         )
     end
 end)
@@ -427,72 +559,31 @@ UIS.InputEnded:Connect(function(input)
 end)
 
 -- MINI LOGO
-local mini = Instance.new("TextButton")
-mini.Name = "MiniLogo"
-mini.Size = UDim2.new(0, 65, 0, 65)
-mini.Position = UDim2.new(0, 20, 0.5, -32)
-mini.BackgroundColor3 = C.panel
-mini.Text = "♛"
+local mini = makeButton(
+    gui,"♛",
+    UDim2.new(0,60,0,60),
+    UDim2.new(0,15,0.5,-30)
+)
+mini.TextSize = 37
 mini.TextColor3 = C.bright
-mini.TextSize = 43
-mini.Font = Enum.Font.GothamBold
 mini.Visible = false
-mini.Parent = gui
-corner(mini, 13)
-outline(mini, C.purple, 2)
-
--- MINI DRAG + TAP
-local miniStart
-local miniPosition
-local miniMoved = false
-
-mini.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.Touch
-    or input.UserInputType == Enum.UserInputType.MouseButton1 then
-        miniStart = input.Position
-        miniPosition = mini.Position
-        miniMoved = false
-    end
-end)
-
-UIS.InputChanged:Connect(function(input)
-    if miniStart and (
-        input.UserInputType == Enum.UserInputType.Touch
-        or input.UserInputType == Enum.UserInputType.MouseMovement
-    ) then
-        local delta = input.Position - miniStart
-
-        if delta.Magnitude > 6 then
-            miniMoved = true
-            mini.Position = UDim2.new(
-                miniPosition.X.Scale,
-                miniPosition.X.Offset + delta.X,
-                miniPosition.Y.Scale,
-                miniPosition.Y.Offset + delta.Y
-            )
-        end
-    end
-end)
-
-mini.Activated:Connect(function()
-    if not miniMoved then
-        mini.Visible = false
-        main.Visible = true
-    end
-    miniStart = nil
-end)
+stroke(mini)
 
 minimize.Activated:Connect(function()
     main.Visible = false
     mini.Visible = true
 end)
 
+mini.Activated:Connect(function()
+    mini.Visible = false
+    main.Visible = true
+end)
+
 close.Activated:Connect(function()
     gui:Destroy()
 end)
 
--- DEFAULT PAGE
-navButtons["Home"].BackgroundColor3 = C.purple
-showPage("Home")
+-- INITIALIZE
+showPage("Main")
 
-print("[TVL HUB v2.1] Premium UI loaded")
+print("[TVL HUB v3.0] Automation UI loaded")
