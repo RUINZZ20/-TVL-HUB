@@ -1,8 +1,9 @@
 
 --[[
-    TVL HUB v3.3
+    TVL HUB v3.4
     BLACK x NEON PURPLE
     PREMIUM RESPONSIVE UI
+    CUSTOM RESIZE + DRAG + SCROLL
     UI ONLY - ROBLOX STUDIO
 ]]
 
@@ -32,6 +33,7 @@ local C = {
     red = Color3.fromRGB(255, 90, 120)
 }
 
+-- HELPERS
 local function make(class, props, parent)
     local obj = Instance.new(class)
     for k, v in pairs(props or {}) do
@@ -65,8 +67,12 @@ local function gradient(obj, color1, color2, rotation)
     return x
 end
 
-local function tween(obj, info, props)
-    TweenService:Create(obj, info, props):Play()
+local function tween(obj, duration, props)
+    TweenService:Create(
+        obj,
+        TweenInfo.new(duration or 0.18),
+        props
+    ):Play()
 end
 
 -- SCREEN GUI
@@ -100,13 +106,12 @@ local function updateScale()
     if not camera then return end
 
     local viewport = camera.ViewportSize
-    local fit = math.min(
-        viewport.X / 900,
-        viewport.Y / 610,
+
+    uiScale.Scale = math.clamp(
+        math.min(viewport.X / 900, viewport.Y / 610, 1),
+        0.48,
         1
     )
-
-    uiScale.Scale = math.clamp(fit, 0.48, 1)
 end
 
 updateScale()
@@ -119,8 +124,12 @@ local function bindCamera()
     end
 
     local camera = workspace.CurrentCamera
+
     if camera then
-        cameraConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+        cameraConnection = camera:GetPropertyChangedSignal(
+            "ViewportSize"
+        ):Connect(updateScale)
+
         updateScale()
     end
 end
@@ -131,7 +140,8 @@ workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindCamera)
 local header = make("Frame", {
     Size = UDim2.new(1, 0, 0, 58),
     BackgroundColor3 = Color3.fromRGB(20, 15, 32),
-    BorderSizePixel = 0
+    BorderSizePixel = 0,
+    Active = true
 }, main)
 
 gradient(header, Color3.fromRGB(37, 17, 60), C.panel, 0)
@@ -150,7 +160,7 @@ make("TextLabel", {
     Size = UDim2.fromScale(1, 1),
     BackgroundTransparency = 1,
     Text = "TVL",
-    TextColor3 = Color3.new(1, 1, 1),
+    TextColor3 = C.white,
     TextSize = 16,
     Font = Enum.Font.GothamBlack
 }, logo)
@@ -170,7 +180,7 @@ make("TextLabel", {
     Position = UDim2.fromOffset(63, 30),
     Size = UDim2.fromOffset(200, 16),
     BackgroundTransparency = 1,
-    Text = "PREMIUM UI  •  v3.3",
+    Text = "PREMIUM UI  •  v3.4",
     TextColor3 = C.neon,
     TextSize = 9,
     Font = Enum.Font.GothamBold,
@@ -189,7 +199,7 @@ local status = make("TextLabel", {
 
 corner(status, 8)
 
--- MINIMIZE BUTTON
+-- MINIMIZE
 local miniButton = make("TextButton", {
     Position = UDim2.new(1, -100, 0, 12),
     Size = UDim2.fromOffset(32, 32),
@@ -204,7 +214,7 @@ local miniButton = make("TextButton", {
 corner(miniButton, 9)
 stroke(miniButton, C.purple, 0.45)
 
--- CLOSE BUTTON
+-- CLOSE
 local closeButton = make("TextButton", {
     Position = UDim2.new(1, -58, 0, 12),
     Size = UDim2.fromOffset(32, 32),
@@ -246,7 +256,7 @@ local navHolder = make("ScrollingFrame", {
     BorderSizePixel = 0,
     ScrollBarThickness = 3,
     ScrollBarImageColor3 = C.purple,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
+    CanvasSize = UDim2.new(),
     AutomaticCanvasSize = Enum.AutomaticSize.Y,
     ScrollingDirection = Enum.ScrollingDirection.Y,
     Active = true,
@@ -258,7 +268,7 @@ local navLayout = make("UIListLayout", {
     SortOrder = Enum.SortOrder.LayoutOrder
 }, navHolder)
 
--- CONTENT AREA
+-- CONTENT
 local content = make("Frame", {
     Position = UDim2.fromOffset(185, 58),
     Size = UDim2.new(1, -185, 1, -58),
@@ -317,7 +327,7 @@ local page = make("ScrollingFrame", {
     BorderSizePixel = 0,
     ScrollBarThickness = 4,
     ScrollBarImageColor3 = C.neon,
-    CanvasSize = UDim2.new(0, 0, 0, 0),
+    CanvasSize = UDim2.new(),
     AutomaticCanvasSize = Enum.AutomaticSize.Y,
     ScrollingDirection = Enum.ScrollingDirection.Y,
     Active = true,
@@ -329,7 +339,7 @@ local pageLayout = make("UIListLayout", {
     SortOrder = Enum.SortOrder.LayoutOrder
 }, page)
 
--- DATA
+-- CATEGORY DATA
 local categories = {
     {"Main", "◆"},
     {"Favorite", "★"},
@@ -347,6 +357,7 @@ local selected = "Main"
 local favorites = {}
 local enabled = {}
 local controls = {}
+local navButtons = {}
 
 -- CLEAR PAGE
 local function clearPage()
@@ -357,15 +368,15 @@ local function clearPage()
     end
 
     controls = {}
-    page.CanvasPosition = Vector2.new(0, 0)
+    page.CanvasPosition = Vector2.zero
 end
 
 -- SECTION
-local function addSection(text)
+local function addSection(name)
     return make("TextLabel", {
         Size = UDim2.new(1, -5, 0, 25),
         BackgroundTransparency = 1,
-        Text = string.upper(text),
+        Text = string.upper(name),
         TextColor3 = C.neon,
         TextSize = 11,
         Font = Enum.Font.GothamBold,
@@ -382,7 +393,7 @@ local function addCard(name, description, callback)
     }, page)
 
     corner(card, 11)
-    stroke(card, C.purple, 0.82, 1)
+    stroke(card, C.purple, 0.82)
 
     local accent = make("Frame", {
         Position = UDim2.fromOffset(0, 13),
@@ -455,11 +466,11 @@ local function addCard(name, description, callback)
     toggle.MouseButton1Click:Connect(function()
         enabled[name] = not enabled[name]
 
-        tween(toggle, TweenInfo.new(0.18), {
+        tween(toggle, 0.18, {
             BackgroundColor3 = enabled[name] and C.purple or Color3.fromRGB(55, 48, 67)
         })
 
-        tween(knob, TweenInfo.new(0.18), {
+        tween(knob, 0.18, {
             Position = enabled[name] and UDim2.new(1, -21, 0, 3) or UDim2.fromOffset(3, 3)
         })
 
@@ -572,9 +583,7 @@ local function addButton(name, description, buttonText, callback)
     gradient(button, C.purple, Color3.fromRGB(90, 40, 160), 0)
 
     button.MouseButton1Click:Connect(function()
-        if callback then
-            callback()
-        end
+        if callback then callback() end
     end)
 end
 
@@ -622,13 +631,13 @@ local function dashboard()
         BackgroundTransparency = 1
     }, page)
 
-    local names = {
+    local data = {
         {"10", "CATEGORIES"},
-        {"v3.3", "VERSION"},
+        {"v3.4", "VERSION"},
         {"UI", "BUILD"}
     }
 
-    for i, data in ipairs(names) do
+    for i, item in ipairs(data) do
         local box = make("Frame", {
             Position = UDim2.new((i - 1) / 3, 4, 0, 0),
             Size = UDim2.new(1 / 3, -9, 1, 0),
@@ -643,7 +652,7 @@ local function dashboard()
             Position = UDim2.fromOffset(0, 12),
             Size = UDim2.new(1, 0, 0, 26),
             BackgroundTransparency = 1,
-            Text = data[1],
+            Text = item[1],
             TextColor3 = C.neon,
             TextSize = 19,
             Font = Enum.Font.GothamBlack
@@ -653,7 +662,7 @@ local function dashboard()
             Position = UDim2.fromOffset(0, 43),
             Size = UDim2.new(1, 0, 0, 16),
             BackgroundTransparency = 1,
-            Text = data[2],
+            Text = item[2],
             TextColor3 = C.muted,
             TextSize = 9,
             Font = Enum.Font.GothamBold
@@ -701,7 +710,7 @@ local function buildPage(category)
 
     elseif category == "Teleport" then
         addSection("Teleport controls")
-        addButton("Location Selector", "UI placeholder for location selection", "SELECT")
+        addButton("Location Selector", "Example location interface", "SELECT")
         addInput("Position X", "Example coordinate input", "0")
         addInput("Position Y", "Example coordinate input", "0")
         addInput("Position Z", "Example coordinate input", "0")
@@ -745,43 +754,40 @@ local function buildPage(category)
     elseif category == "Settings" then
         addSection("Appearance")
 
-        addButton("Increase UI Size", "Make the interface larger", "+", function()
+        addButton("Increase UI Size", "Make interface larger", "+", function()
             uiScale.Scale = math.clamp(uiScale.Scale + 0.05, 0.48, 1.3)
         end)
 
-        addButton("Decrease UI Size", "Make the interface smaller", "-", function()
+        addButton("Decrease UI Size", "Make interface smaller", "-", function()
             uiScale.Scale = math.clamp(uiScale.Scale - 0.05, 0.48, 1.3)
         end)
 
-        addButton("Reset UI Size", "Restore automatic screen size", "RESET", function()
+        addButton("Reset UI Scale", "Restore automatic screen scale", "RESET", function()
             updateScale()
         end)
 
         addSection("Configuration")
 
-        addButton("Reset Toggles", "Turn off all example toggles", "RESET", function()
-            for name in pairs(enabled) do
-                enabled[name] = false
-            end
+        addButton("Reset Toggles", "Turn off example toggles", "RESET", function()
+            table.clear(enabled)
             buildPage("Settings")
         end)
 
-        addButton("UI Information", "TVL HUB version 3.3", "INFO")
+        addButton("UI Information", "TVL HUB version 3.4", "INFO")
     end
 end
 
 -- NAVIGATION
-local navButtons = {}
-
 local function selectCategory(category)
     selected = category
     search.Text = ""
+
     buildPage(category)
 
     for name, button in pairs(navButtons) do
         local active = name == category
 
-        tween(button, TweenInfo.new(0.15), {
+        tween(button, 0.15, {
             BackgroundColor3 = active and Color3.fromRGB(54, 29, 82) or C.panel
         })
 
@@ -856,57 +862,68 @@ search:GetPropertyChangedSignal("Text"):Connect(function()
     local query = string.lower(search.Text)
 
     for _, item in ipairs(controls) do
-        item.card.Visible = query == "" or string.find(
-            string.lower(item.name),
-            query,
-            1,
-            true
-        ) ~= nil
+        item.card.Visible =
+            query == "" or string.find(
+                string.lower(item.name),
+                query,
+                1,
+                true
+            ) ~= nil
     end
 end)
 
--- DRAG WINDOW
+-- DRAG MAIN WINDOW
 local dragging = false
 local dragStart
 local startPosition
 
 header.InputBegan:Connect(function(input)
+    if input.UserInputType ~= Enum.UserInputType.MouseButton1
+        and input.UserInputType ~= Enum.UserInputType.Touch then
+        return
+    end
+
+    local relativeX = input.Position.X - header.AbsolutePosition.X
+
+    if relativeX > header.AbsoluteSize.X - 145 then
+        return
+    end
+
+    dragging = true
+    dragStart = input.Position
+    startPosition = main.Position
+end)
+
+-- CUSTOM RESIZE HANDLE
+local resizeHandle = make("TextButton", {
+    Name = "ResizeHandle",
+    Size = UDim2.fromOffset(27, 27),
+    Position = UDim2.new(1, -27, 1, -27),
+    BackgroundColor3 = C.card2,
+    Text = "◢",
+    TextColor3 = C.neon,
+    TextSize = 17,
+    Font = Enum.Font.GothamBold,
+    AutoButtonColor = false,
+    ZIndex = 10
+}, main)
+
+corner(resizeHandle, 7)
+stroke(resizeHandle, C.purple, 0.3)
+
+local resizing = false
+local resizeStart
+local originalWidth
+local originalHeight
+
+resizeHandle.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1
         or input.UserInputType == Enum.UserInputType.Touch then
 
-        local position = input.Position
-        local relativeX = position.X - header.AbsolutePosition.X
-
-        -- Do not start dragging when touching header buttons
-        if relativeX > header.AbsoluteSize.X - 145 then
-            return
-        end
-
-        dragging = true
-        dragStart = input.Position
-        startPosition = main.Position
-    end
-end)
-
-UIS.InputChanged:Connect(function(input)
-    if dragging and (
-        input.UserInputType == Enum.UserInputType.MouseMovement
-        or input.UserInputType == Enum.UserInputType.Touch
-    ) then
-        local delta = input.Position - dragStart
-
-        main.Position = UDim2.new(
-            startPosition.X.Scale,
-            startPosition.X.Offset + delta.X,
-            startPosition.Y.Scale,
-            startPosition.Y.Offset + delta.Y
-        )
-    end
-end)
-
-UIS.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
+        resizing = true
+        resizeStart = input.Position
+        originalWidth = main.Size.X.Offset
+        originalHeight = main.Size.Y.Offset
         dragging = false
     end
 end)
@@ -929,6 +946,88 @@ corner(miniLogo, 16)
 stroke(miniLogo, C.neon, 0.15, 2)
 gradient(miniLogo, C.purple, Color3.fromRGB(65, 25, 115), 45)
 
+-- MINI LOGO DRAG
+local miniDragging = false
+local miniMoved = false
+local miniStart
+local miniOriginalPosition
+
+miniLogo.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+
+        miniDragging = true
+        miniMoved = false
+        miniStart = input.Position
+        miniOriginalPosition = miniLogo.Position
+    end
+end)
+
+-- INPUT MOVEMENT
+UIS.InputChanged:Connect(function(input)
+    if input.UserInputType ~= Enum.UserInputType.MouseMovement
+        and input.UserInputType ~= Enum.UserInputType.Touch then
+        return
+    end
+
+    if dragging then
+        local delta = input.Position - dragStart
+
+        main.Position = UDim2.new(
+            startPosition.X.Scale,
+            startPosition.X.Offset + delta.X,
+            startPosition.Y.Scale,
+            startPosition.Y.Offset + delta.Y
+        )
+    end
+
+    if resizing then
+        local delta = input.Position - resizeStart
+
+        local scale = math.max(uiScale.Scale, 0.1)
+
+        local newWidth = math.clamp(
+            originalWidth + delta.X / scale,
+            550,
+            1200
+        )
+
+        local newHeight = math.clamp(
+            originalHeight + delta.Y / scale,
+            400,
+            850
+        )
+
+        main.Size = UDim2.fromOffset(newWidth, newHeight)
+    end
+
+    if miniDragging then
+        local delta = input.Position - miniStart
+
+        if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then
+            miniMoved = true
+        end
+
+        miniLogo.Position = UDim2.new(
+            miniOriginalPosition.X.Scale,
+            miniOriginalPosition.X.Offset + delta.X,
+            miniOriginalPosition.Y.Scale,
+            miniOriginalPosition.Y.Offset + delta.Y
+        )
+    end
+end)
+
+-- INPUT END
+UIS.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+
+        dragging = false
+        resizing = false
+        miniDragging = false
+    end
+end)
+
 -- MINIMIZE
 miniButton.MouseButton1Click:Connect(function()
     main.Visible = false
@@ -937,6 +1036,11 @@ end)
 
 -- RESTORE
 miniLogo.MouseButton1Click:Connect(function()
+    if miniMoved then
+        miniMoved = false
+        return
+    end
+
     main.Visible = true
     miniLogo.Visible = false
 end)
@@ -949,4 +1053,4 @@ end)
 -- START
 selectCategory("Main")
 
-print("[TVL HUB v3.3] UI loaded successfully")
+print("[TVL HUB v3.4] Premium UI loaded successfully")
