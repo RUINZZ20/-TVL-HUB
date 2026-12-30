@@ -1,7 +1,6 @@
 
 --[[
     TVL HUB v2.0
-    ZENITH INSPIRED
     BLACK x NEON PURPLE
     ANDROID UI BUILD
     UI ONLY
