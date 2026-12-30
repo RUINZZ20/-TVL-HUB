@@ -1,18 +1,22 @@
 
 --[[
-    TVL HUB - FISHING SERVER v3.0
-    BLACK x NEON PURPLE
-    PERMANENT DATASTORE SYSTEM
+    TVL HUB - FISHING SERVER v4.0
+    ROD & EQUIPMENT SYSTEM
+    STARTER TO VOIDSPIRE
 
     FEATURES:
+    - Permanent Coins
+    - Permanent Fish Inventory
+    - Permanent Owned Rods
+    - Buy Rod
+    - Equip Rod
+    - Luck Bonus
+    - Fishing Speed Bonus
+    - Maximum Fish Weight
     - Auto Fishing
     - Instant Catch
     - Auto Sell
-    - Adjustable Delay
-    - Permanent Coins
-    - Permanent Fish Inventory
-    - Auto Save
-    - Save on Player Leaving
+    - DataStore Autosave
 ]]
 
 local Players = game:GetService("Players")
@@ -23,34 +27,54 @@ local FishConfig = require(
     ReplicatedStorage:WaitForChild("FishConfig")
 )
 
-local PlayerStore = DataStoreService:GetDataStore("TVL_FishingData_v1")
+local RodConfig = require(
+    ReplicatedStorage:WaitForChild("RodConfig")
+)
 
-local EVENT_NAME = "FishingEvent"
-local AUTOSAVE_INTERVAL = 60
-local DEFAULT_DELAY = 4
-local MIN_DELAY = 1
-local MAX_DELAY = 30
-local MAX_INVENTORY = 500
+local PlayerStore = DataStoreService:GetDataStore(
+    "TVL_FishingData_v2"
+)
 
-local FishingEvent = ReplicatedStorage:FindFirstChild(EVENT_NAME)
+local FishingEvent = ReplicatedStorage:FindFirstChild("FishingEvent")
 
 if not FishingEvent then
     FishingEvent = Instance.new("RemoteEvent")
-    FishingEvent.Name = EVENT_NAME
+    FishingEvent.Name = "FishingEvent"
     FishingEvent.Parent = ReplicatedStorage
 end
 
+-- SETTINGS
+
+local DEFAULT_DELAY = 4
+local MIN_DELAY = 1
+local MAX_DELAY = 30
+
+local AUTOSAVE_INTERVAL = 60
+local MAX_INVENTORY = 500
+
 local playerData = {}
 local activeTokens = {}
+local saving = {}
+
+-- DEFAULT DATA
 
 local function defaultData()
     return {
         Coins = 0,
         Inventory = {},
+
+        OwnedRods = {
+            StarterRod = true
+        },
+
+        EquippedRod = RodConfig.DefaultRod,
+
         InstantCatch = false,
         AutoFishing = false,
         AutoSell = false,
+
         Delay = DEFAULT_DELAY,
+
         Busy = false,
         Loaded = false,
         LastAction = 0
@@ -58,18 +82,85 @@ local function defaultData()
 end
 
 local function getData(player)
-    if not playerData[player] then
-        playerData[player] = defaultData()
-    end
-
     return playerData[player]
 end
 
-local function sanitizeLoadedData(saved)
-    local result = {
-        Coins = 0,
-        Inventory = {}
-    }
+-- ROD INFORMATION
+
+local function getEquippedRod(data)
+    local rod = RodConfig.GetRod(data.EquippedRod)
+
+    if not rod then
+        return RodConfig.GetRod(RodConfig.DefaultRod)
+    end
+
+    return rod
+end
+
+local function getEffectiveDelay(data)
+    local rod = getEquippedRod(data)
+
+    local speed = rod.Speed or 0
+
+    local effective = data.Delay / (1 + speed / 100)
+
+    return math.max(0.25, effective)
+end
+
+local function sendRodData(player)
+    local data = getData(player)
+
+    if not data or not data.Loaded then
+        return
+    end
+
+    local owned = {}
+
+    for rodId, isOwned in pairs(data.OwnedRods) do
+        if isOwned then
+            table.insert(owned, rodId)
+        end
+    end
+
+    FishingEvent:FireClient(player, "RodData", {
+        Coins = data.Coins,
+        OwnedRods = owned,
+        EquippedRod = data.EquippedRod,
+        Rods = RodConfig.Rods
+    })
+end
+
+local function sendStatus(player, message)
+    local data = getData(player)
+
+    if not data then return end
+
+    local rod = getEquippedRod(data)
+
+    FishingEvent:FireClient(player, "Status", {
+        Message = message,
+
+        Coins = data.Coins,
+        InventoryCount = #data.Inventory,
+
+        AutoFishing = data.AutoFishing,
+        AutoSell = data.AutoSell,
+        InstantCatch = data.InstantCatch,
+
+        Delay = data.Delay,
+
+        EquippedRod = data.EquippedRod,
+        RodName = rod.Name,
+        Luck = rod.Luck,
+        Speed = rod.Speed,
+        MaxWeight = rod.MaxWeight
+    })
+end
+
+-- DATA CLEANUP
+
+local function sanitizeData(saved)
+    local result = defaultData()
 
     if typeof(saved) ~= "table" then
         return result
@@ -87,16 +178,19 @@ local function sanitizeLoadedData(saved)
             end
 
             if typeof(fish) == "table"
-                and typeof(fish.Name) == "string"
-                and typeof(fish.Rarity) == "string" then
+                and typeof(fish.Name) == "string" then
 
                 table.insert(result.Inventory, {
                     Name = string.sub(fish.Name, 1, 50),
-                    Rarity = string.sub(fish.Rarity, 1, 30),
+                    Rarity = string.sub(
+                        tostring(fish.Rarity or "Common"),
+                        1,
+                        30
+                    ),
                     Weight = math.clamp(
                         tonumber(fish.Weight) or 0,
                         0,
-                        1000
+                        10000000
                     ),
                     Reward = math.max(
                         0,
@@ -107,25 +201,41 @@ local function sanitizeLoadedData(saved)
         end
     end
 
+    -- OWNED RODS
+
+    if typeof(saved.OwnedRods) == "table" then
+        for rodId, owned in pairs(saved.OwnedRods) do
+            if typeof(rodId) == "string"
+                and RodConfig.GetRod(rodId)
+                and owned == true then
+
+                result.OwnedRods[rodId] = true
+            end
+        end
+    end
+
+    result.OwnedRods.StarterRod = true
+
+    -- EQUIPPED ROD
+
+    local equipped = saved.EquippedRod
+
+    if typeof(equipped) == "string"
+        and RodConfig.GetRod(equipped)
+        and result.OwnedRods[equipped] then
+
+        result.EquippedRod = equipped
+    end
+
     return result
 end
 
-local function sendStatus(player, message)
-    local data = getData(player)
-
-    FishingEvent:FireClient(player, "Status", {
-        Message = message,
-        Coins = data.Coins,
-        InventoryCount = #data.Inventory,
-        AutoFishing = data.AutoFishing,
-        AutoSell = data.AutoSell,
-        InstantCatch = data.InstantCatch,
-        Delay = data.Delay
-    })
-end
+-- LOAD DATA
 
 local function loadPlayer(player)
-    local data = getData(player)
+    local data = defaultData()
+    playerData[player] = data
+
     local key = "Player_" .. player.UserId
 
     local success, saved = pcall(function()
@@ -133,10 +243,9 @@ local function loadPlayer(player)
     end)
 
     if not success then
-        warn("[TVL HUB] Failed to load data:", player.Name, saved)
+        warn("[TVL HUB] Data load failed:", player.Name, saved)
 
-        data.Loaded = false
-        sendStatus(player, "Data gagal dimuat. Coba masuk kembali.")
+        sendStatus(player, "Data gagal dimuat. Silakan masuk kembali.")
         return
     end
 
@@ -144,28 +253,62 @@ local function loadPlayer(player)
         return
     end
 
-    local clean = sanitizeLoadedData(saved)
+    local clean = sanitizeData(saved)
 
     data.Coins = clean.Coins
     data.Inventory = clean.Inventory
+    data.OwnedRods = clean.OwnedRods
+    data.EquippedRod = clean.EquippedRod
+
     data.Loaded = true
 
-    sendStatus(player, "Data berhasil dimuat!")
-    print("[TVL HUB] Data loaded:", player.Name)
+    sendStatus(player, "Fishing data loaded!")
+    sendRodData(player)
+
+    print("[TVL HUB] Loaded:", player.Name)
 end
 
+-- SAVE DATA
+
 local function savePlayer(player)
-    local data = playerData[player]
+    local data = getData(player)
 
     if not data or not data.Loaded then
         return false
     end
 
+    if saving[player] then
+        return false
+    end
+
+    saving[player] = true
+
     local key = "Player_" .. player.UserId
+
+    local inventoryCopy = {}
+
+    for _, fish in ipairs(data.Inventory) do
+        table.insert(inventoryCopy, {
+            Name = fish.Name,
+            Rarity = fish.Rarity,
+            Weight = fish.Weight,
+            Reward = fish.Reward
+        })
+    end
+
+    local ownedCopy = {}
+
+    for rodId, owned in pairs(data.OwnedRods) do
+        if owned then
+            ownedCopy[rodId] = true
+        end
+    end
 
     local payload = {
         Coins = data.Coins,
-        Inventory = data.Inventory,
+        Inventory = inventoryCopy,
+        OwnedRods = ownedCopy,
+        EquippedRod = data.EquippedRod,
         SavedAt = os.time()
     }
 
@@ -175,21 +318,58 @@ local function savePlayer(player)
         end)
     end)
 
+    saving[player] = nil
+
     if success then
-        print("[TVL HUB] Data saved:", player.Name)
+        print("[TVL HUB] Saved:", player.Name)
         return true
-    else
-        warn("[TVL HUB] Save failed:", player.Name, err)
-        return false
     end
+
+    warn("[TVL HUB] Save failed:", player.Name, err)
+
+    return false
 end
 
-local function chooseFish()
-    local fishList = FishConfig.Fish
-    local totalChance = 0
+-- FISH SELECTION WITH LUCK
 
-    for _, fish in ipairs(fishList) do
-        totalChance += math.max(0, tonumber(fish.Chance) or 0)
+local rarityBonus = {
+    Common = 0.1,
+    Uncommon = 0.25,
+    Rare = 0.5,
+    Epic = 0.8,
+    Legendary = 1.2,
+    Mythic = 1.8,
+    Secret = 2.5,
+    Void = 3
+}
+
+local function chooseFish(data)
+    local rod = getEquippedRod(data)
+
+    local totalChance = 0
+    local weightedFish = {}
+
+    for _, fish in ipairs(FishConfig.Fish) do
+        local baseChance = math.max(
+            0,
+            tonumber(fish.Chance) or 0
+        )
+
+        local bonus = rarityBonus[fish.Rarity] or 0
+
+        local luckMultiplier =
+            1 + ((rod.Luck or 0) / 100) * bonus
+
+        local weight = baseChance * luckMultiplier
+
+        if weight > 0 then
+            totalChance += weight
+
+            table.insert(weightedFish, {
+                Fish = fish,
+                Weight = weight
+            })
+        end
     end
 
     if totalChance <= 0 then
@@ -199,21 +379,23 @@ local function chooseFish()
     local roll = math.random() * totalChance
     local current = 0
 
-    for _, fish in ipairs(fishList) do
-        current += math.max(0, tonumber(fish.Chance) or 0)
+    for _, entry in ipairs(weightedFish) do
+        current += entry.Weight
 
         if roll <= current then
-            return fish
+            return entry.Fish
         end
     end
 
-    return fishList[#fishList]
+    return weightedFish[#weightedFish].Fish
 end
+
+-- SELL INVENTORY
 
 local function sellInventory(player)
     local data = getData(player)
 
-    if not data.Loaded then
+    if not data or not data.Loaded then
         return
     end
 
@@ -225,7 +407,10 @@ local function sellInventory(player)
     local total = 0
 
     for _, fish in ipairs(data.Inventory) do
-        total += math.max(0, tonumber(fish.Reward) or 0)
+        total += math.max(
+            0,
+            tonumber(fish.Reward) or 0
+        )
     end
 
     data.Coins += total
@@ -236,35 +421,53 @@ local function sellInventory(player)
         Coins = data.Coins
     })
 
-    sendStatus(player, "Semua ikan berhasil dijual!")
+    sendStatus(player, "Fish sold successfully!")
 end
+
+-- CATCH FISH
 
 local function catchFish(player, token)
     local data = getData(player)
 
-    if not data.Busy or activeTokens[player] ~= token then
+    if not data
+        or not data.Busy
+        or activeTokens[player] ~= token then
         return
     end
 
-    local fish = chooseFish()
+    local fish = chooseFish(data)
 
     if not fish then
         data.Busy = false
-        sendStatus(player, "Konfigurasi ikan tidak valid.")
+        sendStatus(player, "Fish configuration invalid.")
         return
     end
 
     if #data.Inventory >= MAX_INVENTORY then
         data.Busy = false
         data.AutoFishing = false
-        sendStatus(player, "Inventory penuh! Jual ikan dahulu.")
+
+        sendStatus(player, "Inventory full!")
         return
     end
 
-    local minWeight = math.floor(fish.MinWeight * 100)
-    local maxWeight = math.floor(fish.MaxWeight * 100)
+    local rod = getEquippedRod(data)
 
-    local weight = math.random(minWeight, maxWeight) / 100
+    local minimum = math.floor(fish.MinWeight * 100)
+    local maximum = math.floor(fish.MaxWeight * 100)
+
+    maximum = math.min(
+        maximum,
+        math.floor((rod.MaxWeight or maximum) * 100)
+    )
+
+    if maximum < minimum then
+        data.Busy = false
+        sendStatus(player, "Rod cannot catch this fish.")
+        return
+    end
+
+    local weight = math.random(minimum, maximum) / 100
 
     local caught = {
         Name = fish.Name,
@@ -274,6 +477,7 @@ local function catchFish(player, token)
     }
 
     table.insert(data.Inventory, caught)
+
     data.Busy = false
 
     FishingEvent:FireClient(player, "Caught", {
@@ -282,25 +486,30 @@ local function catchFish(player, token)
         InventoryCount = #data.Inventory
     })
 
-    sendStatus(player, "Berhasil menangkap " .. fish.Name)
+    sendStatus(player, "Caught " .. fish.Name)
 
     if data.AutoSell then
         sellInventory(player)
     end
 end
 
+-- CAST
+
 local function castFishing(player)
     local data = getData(player)
 
-    if not data.Loaded or data.Busy then
+    if not data or not data.Loaded or data.Busy then
         return
     end
 
     local token = {}
     activeTokens[player] = token
+
     data.Busy = true
 
-    local waitTime = data.InstantCatch and 0 or data.Delay
+    local waitTime = data.InstantCatch
+        and 0
+        or getEffectiveDelay(data)
 
     FishingEvent:FireClient(player, "Fishing", {
         Delay = waitTime
@@ -315,10 +524,12 @@ local function castFishing(player)
     end)
 end
 
+-- AUTO FISHING
+
 local function startAutoFishing(player)
     local data = getData(player)
 
-    if not data.Loaded or data.AutoFishing then
+    if not data or not data.Loaded or data.AutoFishing then
         return
     end
 
@@ -330,27 +541,113 @@ local function startAutoFishing(player)
                 castFishing(player)
             end
 
-            task.wait(data.InstantCatch and 1 or data.Delay + 0.5)
+            task.wait(
+                data.InstantCatch
+                and 1
+                or getEffectiveDelay(data) + 0.5
+            )
         end
     end)
 
-    sendStatus(player, "Auto Fishing aktif.")
+    sendStatus(player, "Auto Fishing enabled.")
 end
 
 local function stopAutoFishing(player)
     local data = getData(player)
 
+    if not data then return end
+
     data.AutoFishing = false
     data.Busy = false
+
     activeTokens[player] = nil
 
-    sendStatus(player, "Auto Fishing dimatikan.")
+    sendStatus(player, "Auto Fishing stopped.")
 end
+
+-- BUY ROD
+
+local function buyRod(player, rodId)
+    local data = getData(player)
+
+    if not data or not data.Loaded then return end
+    if typeof(rodId) ~= "string" then return end
+
+    local rod = RodConfig.GetRod(rodId)
+
+    if not rod then
+        sendStatus(player, "Rod tidak ditemukan.")
+        return
+    end
+
+    if data.OwnedRods[rodId] then
+        sendStatus(player, "Rod sudah dimiliki.")
+        return
+    end
+
+    -- Only shop and merchant rods can be purchased.
+    -- Quest and craft rods need their own unlock systems.
+
+    if rod.Method ~= "Shop" and rod.Method ~= "Merchant" then
+        sendStatus(player, "Rod ini harus dibuka melalui quest/craft.")
+        return
+    end
+
+    local price = math.max(0, tonumber(rod.Price) or 0)
+
+    if data.Coins < price then
+        sendStatus(player, "Coins tidak cukup.")
+        return
+    end
+
+    data.Coins -= price
+    data.OwnedRods[rodId] = true
+
+    sendRodData(player)
+    sendStatus(player, "Berhasil membeli " .. rod.Name)
+end
+
+-- EQUIP ROD
+
+local function equipRod(player, rodId)
+    local data = getData(player)
+
+    if not data or not data.Loaded then return end
+    if typeof(rodId) ~= "string" then return end
+
+    local rod = RodConfig.GetRod(rodId)
+
+    if not rod then
+        sendStatus(player, "Rod tidak ditemukan.")
+        return
+    end
+
+    if not data.OwnedRods[rodId] then
+        sendStatus(player, "Kamu belum memiliki rod ini.")
+        return
+    end
+
+    if data.Busy then
+        sendStatus(player, "Tunggu fishing selesai dahulu.")
+        return
+    end
+
+    data.EquippedRod = rodId
+
+    sendRodData(player)
+    sendStatus(player, "Equipped " .. rod.Name)
+end
+
+-- REMOTE EVENT
 
 FishingEvent.OnServerEvent:Connect(function(player, action, value)
     local data = getData(player)
 
-    if not data.Loaded or typeof(action) ~= "string" then
+    if not data or not data.Loaded then
+        return
+    end
+
+    if typeof(action) ~= "string" then
         return
     end
 
@@ -366,7 +663,7 @@ FishingEvent.OnServerEvent:Connect(function(player, action, value)
         if typeof(value) ~= "boolean" then return end
 
         data.InstantCatch = value
-        sendStatus(player, "Instant Catch diperbarui.")
+        sendStatus(player, "Instant Catch updated.")
 
     elseif action == "AutoFishing" then
         if typeof(value) ~= "boolean" then return end
@@ -381,7 +678,7 @@ FishingEvent.OnServerEvent:Connect(function(player, action, value)
         if typeof(value) ~= "boolean" then return end
 
         data.AutoSell = value
-        sendStatus(player, "Auto Sell diperbarui.")
+        sendStatus(player, "Auto Sell updated.")
 
     elseif action == "SetDelay" then
         local delayValue = tonumber(value)
@@ -394,7 +691,7 @@ FishingEvent.OnServerEvent:Connect(function(player, action, value)
             MAX_DELAY
         )
 
-        sendStatus(player, "Delay diperbarui.")
+        sendStatus(player, "Delay updated.")
 
     elseif action == "Cast" then
         castFishing(player)
@@ -404,26 +701,43 @@ FishingEvent.OnServerEvent:Connect(function(player, action, value)
 
     elseif action == "Sell" then
         sellInventory(player)
+
+    elseif action == "BuyRod" then
+        buyRod(player, value)
+
+    elseif action == "EquipRod" then
+        equipRod(player, value)
+
+    elseif action == "GetRods" then
+        sendRodData(player)
     end
 end)
+
+-- PLAYER JOIN
 
 Players.PlayerAdded:Connect(function(player)
     loadPlayer(player)
 end)
 
+-- PLAYER LEAVE
+
 Players.PlayerRemoving:Connect(function(player)
+    stopAutoFishing(player)
     savePlayer(player)
 
     activeTokens[player] = nil
     playerData[player] = nil
+    saving[player] = nil
 end)
 
--- Handle players already in server
+-- EXISTING PLAYERS
+
 for _, player in ipairs(Players:GetPlayers()) do
     task.spawn(loadPlayer, player)
 end
 
--- AUTOMATIC SAVE
+-- AUTO SAVE
+
 task.spawn(function()
     while true do
         task.wait(AUTOSAVE_INTERVAL)
@@ -434,7 +748,8 @@ task.spawn(function()
     end
 end)
 
--- SAVE WHEN SERVER CLOSES
+-- SERVER SHUTDOWN
+
 game:BindToClose(function()
     local remaining = 0
 
@@ -447,11 +762,11 @@ game:BindToClose(function()
         end)
     end
 
-    local timeout = os.clock() + 25
+    local deadline = os.clock() + 25
 
-    while remaining > 0 and os.clock() < timeout do
+    while remaining > 0 and os.clock() < deadline do
         task.wait(0.1)
     end
 end)
 
-print("[TVL HUB] Fishing Server v3.0 Loaded")
+print("[TVL HUB] Fishing Server v4.0 Loaded")
