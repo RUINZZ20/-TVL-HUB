@@ -1,8 +1,15 @@
 
 --[[
-    TVL FISHING SYSTEM v1.1
-    SERVER INTEGRATION
-    For your own Roblox experience
+    TVL HUB - FISHING SERVER v2.0
+    FOR YOUR OWN ROBLOX EXPERIENCE
+    SERVER AUTHORITATIVE FISHING SYSTEM
+
+    Features:
+    - Auto Cast
+    - Auto Catch
+    - Instant Catch
+    - Adjustable Fishing Delay
+    - Auto Sell
 ]]
 
 local Players = game:GetService("Players")
@@ -12,162 +19,290 @@ local FishConfig = require(
     ReplicatedStorage:WaitForChild("FishConfig")
 )
 
-local NORMAL_CATCH_DELAY = 4
-local REQUEST_COOLDOWN = 0.25
+local EVENT_NAME = "FishingEvent"
 
-local fishingEvent = ReplicatedStorage:FindFirstChild("FishingEvent")
+local FishingEvent = ReplicatedStorage:FindFirstChild(EVENT_NAME)
 
-if not fishingEvent then
-    fishingEvent = Instance.new("RemoteEvent")
-    fishingEvent.Name = "FishingEvent"
-    fishingEvent.Parent = ReplicatedStorage
+if not FishingEvent then
+    FishingEvent = Instance.new("RemoteEvent")
+    FishingEvent.Name = EVENT_NAME
+    FishingEvent.Parent = ReplicatedStorage
 end
 
+local DEFAULT_DELAY = 4
+local MIN_DELAY = 1
+local MAX_DELAY = 30
+local SELL_REWARD_MULTIPLIER = 1
+
 local playerData = {}
-local lastRequest = {}
+local activeTokens = {}
+
+local function getData(player)
+    if not playerData[player] then
+        playerData[player] = {
+            Coins = 0,
+            Inventory = {},
+            InstantCatch = false,
+            AutoFishing = false,
+            AutoSell = false,
+            Delay = DEFAULT_DELAY,
+            Busy = false,
+            LastAction = 0
+        }
+    end
+
+    return playerData[player]
+end
+
+local function sendStatus(player, message)
+    local data = getData(player)
+
+    FishingEvent:FireClient(player, "Status", {
+        Message = message,
+        Coins = data.Coins,
+        InventoryCount = #data.Inventory,
+        AutoFishing = data.AutoFishing,
+        AutoSell = data.AutoSell,
+        InstantCatch = data.InstantCatch,
+        Delay = data.Delay
+    })
+end
 
 local function chooseFish()
-    local roll = math.random(1, 100)
-    local total = 0
+    local fishList = FishConfig.Fish
+    local totalChance = 0
 
-    for _, fish in ipairs(FishConfig.Fish) do
-        total += fish.Chance
+    for _, fish in ipairs(fishList) do
+        totalChance += fish.Chance
+    end
 
-        if roll <= total then
+    if totalChance <= 0 then
+        return nil
+    end
+
+    local roll = math.random() * totalChance
+    local current = 0
+
+    for _, fish in ipairs(fishList) do
+        current += fish.Chance
+
+        if roll <= current then
             return fish
         end
     end
 
-    return FishConfig.Fish[1]
+    return fishList[#fishList]
 end
 
-local function setupPlayer(player)
-    playerData[player] = {
-        Coins = 0,
-        Inventory = {},
-        IsFishing = false,
-        InstantCatch = false,
-        FishingToken = 0
-    }
+local function sellInventory(player)
+    local data = getData(player)
 
-    lastRequest[player] = {}
+    if #data.Inventory == 0 then
+        sendStatus(player, "Inventory kosong.")
+        return
+    end
+
+    local total = 0
+
+    for _, fish in ipairs(data.Inventory) do
+        total += fish.Reward
+    end
+
+    total *= SELL_REWARD_MULTIPLIER
+
+    data.Coins += total
+    data.Inventory = {}
+
+    FishingEvent:FireClient(player, "Sold", {
+        Amount = total,
+        Coins = data.Coins
+    })
+
+    sendStatus(player, "Semua ikan berhasil dijual!")
 end
 
-local function giveFish(player)
-    local data = playerData[player]
-    if not data then return end
+local function catchFish(player, token)
+    local data = getData(player)
+
+    if not data.Busy then
+        return
+    end
+
+    if activeTokens[player] ~= token then
+        return
+    end
 
     local fish = chooseFish()
+
+    if not fish then
+        data.Busy = false
+        sendStatus(player, "Konfigurasi ikan tidak valid.")
+        return
+    end
 
     local weight = math.random(
         math.floor(fish.MinWeight * 100),
         math.floor(fish.MaxWeight * 100)
     ) / 100
 
-    local result = {
+    local caught = {
         Name = fish.Name,
         Rarity = fish.Rarity,
         Weight = weight,
         Reward = fish.Reward
     }
 
-    table.insert(data.Inventory, result)
-    data.Coins += fish.Reward
+    table.insert(data.Inventory, caught)
 
-    fishingEvent:FireClient(
-        player,
-        "Caught",
-        result,
-        data.Coins
-    )
+    data.Busy = false
+
+    FishingEvent:FireClient(player, "Caught", {
+        Fish = caught,
+        Coins = data.Coins,
+        InventoryCount = #data.Inventory
+    })
+
+    sendStatus(player, "Berhasil menangkap " .. fish.Name)
+
+    if data.AutoSell then
+        sellInventory(player)
+    end
 end
 
-local function canRequest(player, action)
-    local now = os.clock()
-    local requests = lastRequest[player]
+local function castFishing(player)
+    local data = getData(player)
 
-    if not requests then return false end
-
-    local previous = requests[action] or 0
-
-    if now - previous < REQUEST_COOLDOWN then
-        return false
+    if data.Busy then
+        return
     end
 
-    requests[action] = now
-    return true
-end
+    local token = {}
+    activeTokens[player] = token
+    data.Busy = true
 
-local function startFishing(player)
-    local data = playerData[player]
-    if not data or data.IsFishing then return end
+    FishingEvent:FireClient(player, "Fishing", {
+        Delay = data.InstantCatch and 0 or data.Delay
+    })
 
-    data.IsFishing = true
-    data.FishingToken += 1
+    local waitTime = data.InstantCatch and 0 or data.Delay
 
-    local token = data.FishingToken
+    task.delay(waitTime, function()
+        if player.Parent ~= Players then
+            return
+        end
 
-    fishingEvent:FireClient(player, "Fishing", true)
-
-    local delayTime = data.InstantCatch
-        and 0
-        or NORMAL_CATCH_DELAY
-
-    task.delay(delayTime, function()
-        local current = playerData[player]
-
-        if not current then return end
-        if not player.Parent then return end
-        if not current.IsFishing then return end
-        if current.FishingToken ~= token then return end
-
-        current.IsFishing = false
-
-        giveFish(player)
-        fishingEvent:FireClient(player, "Fishing", false)
+        catchFish(player, token)
     end)
 end
 
-fishingEvent.OnServerEvent:Connect(function(player, action, value)
-    if typeof(action) ~= "string" then return end
-    if not playerData[player] then return end
-    if not canRequest(player, action) then return end
+local function startAutoFishing(player)
+    local data = getData(player)
 
-    local data = playerData[player]
+    if data.AutoFishing then
+        return
+    end
+
+    data.AutoFishing = true
+
+    task.spawn(function()
+        while player.Parent == Players and data.AutoFishing do
+            if not data.Busy then
+                castFishing(player)
+            end
+
+            task.wait(data.InstantCatch and 1 or data.Delay + 0.5)
+        end
+    end)
+
+    sendStatus(player, "Auto Fishing aktif.")
+end
+
+local function stopAutoFishing(player)
+    local data = getData(player)
+
+    data.AutoFishing = false
+    data.Busy = false
+    activeTokens[player] = nil
+
+    sendStatus(player, "Auto Fishing dimatikan.")
+end
+
+FishingEvent.OnServerEvent:Connect(function(player, action, value)
+    local data = getData(player)
+
+    if typeof(action) ~= "string" then
+        return
+    end
+
+    local now = os.clock()
+
+    if now - data.LastAction < 0.15 then
+        return
+    end
+
+    data.LastAction = now
 
     if action == "InstantCatch" then
-        if typeof(value) ~= "boolean" then return end
+        if typeof(value) ~= "boolean" then
+            return
+        end
 
         data.InstantCatch = value
+        sendStatus(player, "Instant Catch diperbarui.")
 
-        fishingEvent:FireClient(
-            player,
-            "ModeChanged",
-            data.InstantCatch
+    elseif action == "AutoFishing" then
+        if typeof(value) ~= "boolean" then
+            return
+        end
+
+        if value then
+            startAutoFishing(player)
+        else
+            stopAutoFishing(player)
+        end
+
+    elseif action == "AutoSell" then
+        if typeof(value) ~= "boolean" then
+            return
+        end
+
+        data.AutoSell = value
+        sendStatus(player, "Auto Sell diperbarui.")
+
+    elseif action == "SetDelay" then
+        local delayValue = tonumber(value)
+
+        if not delayValue then
+            return
+        end
+
+        data.Delay = math.clamp(
+            delayValue,
+            MIN_DELAY,
+            MAX_DELAY
         )
 
+        sendStatus(player, "Delay diperbarui.")
+
     elseif action == "Cast" then
-        startFishing(player)
+        castFishing(player)
 
     elseif action == "Cancel" then
-        if not data.IsFishing then return end
+        stopAutoFishing(player)
 
-        data.IsFishing = false
-        data.FishingToken += 1
-
-        fishingEvent:FireClient(player, "Fishing", false)
+    elseif action == "Sell" then
+        sellInventory(player)
     end
 end)
 
-Players.PlayerAdded:Connect(setupPlayer)
-
-Players.PlayerRemoving:Connect(function(player)
-    playerData[player] = nil
-    lastRequest[player] = nil
+Players.PlayerAdded:Connect(function(player)
+    getData(player)
+    sendStatus(player, "Fishing system siap.")
 end)
 
-for _, player in ipairs(Players:GetPlayers()) do
-    setupPlayer(player)
-end
+Players.PlayerRemoving:Connect(function(player)
+    activeTokens[player] = nil
+    playerData[player] = nil
+end)
 
-print("[TVL FISHING v1.1] Server ready")
+print("[TVL HUB] Fishing Server v2.0 Loaded")
