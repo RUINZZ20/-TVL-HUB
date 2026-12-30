@@ -1,9 +1,8 @@
 
 --[[
-    TVL HUB v3.5
+    TVL HUB v3.6
     BLACK x NEON PURPLE
-    FISHING INTEGRATION
-    RESPONSIVE UI + DRAG + RESIZE + SCROLL
+    FISHING SYSTEM INTEGRATION
     FOR YOUR OWN ROBLOX EXPERIENCE
 ]]
 
@@ -15,827 +14,529 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 
--- FISHING REMOTE
 local FishingEvent = ReplicatedStorage:WaitForChild("FishingEvent", 10)
+
+if not FishingEvent then
+    warn("[TVL HUB] FishingEvent not found")
+end
 
 -- CLEAN OLD UI
 local old = playerGui:FindFirstChild("TVL_HUB")
 if old then old:Destroy() end
 
--- COLORS
-local C = {
-    bg = Color3.fromRGB(10, 9, 16),
-    panel = Color3.fromRGB(17, 15, 27),
-    card = Color3.fromRGB(25, 21, 39),
-    card2 = Color3.fromRGB(31, 25, 48),
-    purple = Color3.fromRGB(155, 70, 255),
-    neon = Color3.fromRGB(190, 110, 255),
-    light = Color3.fromRGB(220, 190, 255),
-    white = Color3.fromRGB(245, 240, 255),
-    muted = Color3.fromRGB(135, 125, 155),
-    green = Color3.fromRGB(90, 220, 155),
-    red = Color3.fromRGB(255, 90, 120)
-}
+-- SETTINGS
+local PURPLE = Color3.fromRGB(155, 70, 255)
+local DARK = Color3.fromRGB(13, 12, 18)
+local PANEL = Color3.fromRGB(22, 20, 30)
+local CARD = Color3.fromRGB(30, 27, 40)
+local WHITE = Color3.fromRGB(245, 240, 255)
+local MUTED = Color3.fromRGB(155, 145, 170)
 
-local function make(class, props, parent)
-    local obj = Instance.new(class)
-    for k, v in pairs(props or {}) do
-        obj[k] = v
-    end
-    obj.Parent = parent
-    return obj
-end
-
-local function corner(obj, radius)
-    local x = Instance.new("UICorner")
-    x.CornerRadius = UDim.new(0, radius or 10)
-    x.Parent = obj
-end
-
-local function stroke(obj, color, transparency, thickness)
-    local x = Instance.new("UIStroke")
-    x.Color = color or C.purple
-    x.Transparency = transparency or 0.5
-    x.Thickness = thickness or 1
-    x.Parent = obj
-end
-
-local function gradient(obj, color1, color2, rotation)
-    local x = Instance.new("UIGradient")
-    x.Color = ColorSequence.new(color1, color2)
-    x.Rotation = rotation or 0
-    x.Parent = obj
-end
-
-local function tween(obj, duration, props)
-    TweenService:Create(
-        obj,
-        TweenInfo.new(duration or 0.18),
-        props
-    ):Play()
-end
-
--- STATE
 local instantCatch = false
-local isFishing = false
-local currentCoins = 0
-local lastCatch = "No catch yet"
-local enabled = {}
+local autoFishing = false
+local autoSell = false
+local fishingDelay = 4
+
+local statusText = "Connecting..."
+local fishText = "No fish caught"
+local coinText = "0"
+local inventoryText = "0"
 
 -- GUI
-local gui = make("ScreenGui", {
-    Name = "TVL_HUB",
-    ResetOnSpawn = false,
-    ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-}, playerGui)
+local gui = Instance.new("ScreenGui")
+gui.Name = "TVL_HUB"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.Parent = playerGui
 
--- MAIN WINDOW
-local main = make("Frame", {
-    Name = "Main",
-    Size = UDim2.fromOffset(850, 560),
-    Position = UDim2.new(0.5, -425, 0.5, -280),
-    BackgroundColor3 = C.bg,
-    BorderSizePixel = 0,
-    ClipsDescendants = true
-}, gui)
+local scale = Instance.new("UIScale")
+scale.Scale = 0.85
+scale.Parent = gui
 
-corner(main, 16)
-stroke(main, C.purple, 0.25, 1.5)
-gradient(main, C.bg, Color3.fromRGB(20, 12, 34), 45)
+local main = Instance.new("Frame")
+main.Name = "Main"
+main.Size = UDim2.fromOffset(850, 560)
+main.Position = UDim2.new(0.5, -425, 0.5, -280)
+main.BackgroundColor3 = DARK
+main.BorderSizePixel = 0
+main.Parent = gui
 
--- RESPONSIVE SCALE
-local uiScale = make("UIScale", {
-    Scale = 0.85
-}, main)
+local mainCorner = Instance.new("UICorner")
+mainCorner.CornerRadius = UDim.new(0, 15)
+mainCorner.Parent = main
 
-local function updateScale()
-    local camera = workspace.CurrentCamera
-    if not camera then return end
-
-    local viewport = camera.ViewportSize
-
-    uiScale.Scale = math.clamp(
-        math.min(viewport.X / 900, viewport.Y / 610, 1),
-        0.48,
-        1
-    )
-end
-
-updateScale()
-
-local cameraConnection
-
-local function bindCamera()
-    if cameraConnection then
-        cameraConnection:Disconnect()
-    end
-
-    local camera = workspace.CurrentCamera
-    if camera then
-        cameraConnection = camera:GetPropertyChangedSignal(
-            "ViewportSize"
-        ):Connect(updateScale)
-        updateScale()
-    end
-end
-
-workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindCamera)
+local stroke = Instance.new("UIStroke")
+stroke.Color = PURPLE
+stroke.Thickness = 1.5
+stroke.Transparency = 0.2
+stroke.Parent = main
 
 -- HEADER
-local header = make("Frame", {
-    Size = UDim2.new(1, 0, 0, 58),
-    BackgroundColor3 = Color3.fromRGB(20, 15, 32),
-    BorderSizePixel = 0,
-    Active = true
-}, main)
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 65)
+header.BackgroundColor3 = PANEL
+header.BorderSizePixel = 0
+header.Parent = main
 
-gradient(header, Color3.fromRGB(37, 17, 60), C.panel, 0)
+local headerCorner = Instance.new("UICorner")
+headerCorner.CornerRadius = UDim.new(0, 15)
+headerCorner.Parent = header
 
-local logo = make("Frame", {
-    Size = UDim2.fromOffset(36, 36),
-    Position = UDim2.fromOffset(15, 11),
-    BackgroundColor3 = C.purple,
-    BorderSizePixel = 0
-}, header)
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(0, 250, 1, 0)
+title.Position = UDim2.fromOffset(22, 0)
+title.BackgroundTransparency = 1
+title.Text = "TVL HUB"
+title.TextColor3 = WHITE
+title.TextSize = 25
+title.Font = Enum.Font.GothamBlack
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = header
 
-corner(logo, 11)
-gradient(logo, C.neon, Color3.fromRGB(90, 35, 170), 45)
+local version = Instance.new("TextLabel")
+version.Size = UDim2.fromOffset(100, 25)
+version.Position = UDim2.fromOffset(140, 22)
+version.BackgroundTransparency = 1
+version.Text = "v3.6"
+version.TextColor3 = PURPLE
+version.TextSize = 13
+version.Font = Enum.Font.GothamBold
+version.Parent = header
 
-make("TextLabel", {
-    Size = UDim2.fromScale(1, 1),
-    BackgroundTransparency = 1,
-    Text = "TVL",
-    TextColor3 = C.white,
-    TextSize = 16,
-    Font = Enum.Font.GothamBlack
-}, logo)
+local function makeButton(parent, text, position, size)
+    local b = Instance.new("TextButton")
+    b.Size = size
+    b.Position = position
+    b.BackgroundColor3 = CARD
+    b.Text = text
+    b.TextColor3 = WHITE
+    b.TextSize = 14
+    b.Font = Enum.Font.GothamBold
+    b.AutoButtonColor = false
+    b.Parent = parent
 
-make("TextLabel", {
-    Position = UDim2.fromOffset(62, 8),
-    Size = UDim2.fromOffset(190, 23),
-    BackgroundTransparency = 1,
-    Text = "TVL HUB",
-    TextColor3 = C.white,
-    TextSize = 17,
-    Font = Enum.Font.GothamBold,
-    TextXAlignment = Enum.TextXAlignment.Left
-}, header)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0, 8)
+    c.Parent = b
 
-make("TextLabel", {
-    Position = UDim2.fromOffset(63, 30),
-    Size = UDim2.fromOffset(200, 16),
-    BackgroundTransparency = 1,
-    Text = "FISHING SYSTEM  •  v3.5",
-    TextColor3 = C.neon,
-    TextSize = 9,
-    Font = Enum.Font.GothamBold,
-    TextXAlignment = Enum.TextXAlignment.Left
-}, header)
+    local s = Instance.new("UIStroke")
+    s.Color = PURPLE
+    s.Transparency = 0.55
+    s.Parent = b
 
-local online = make("TextLabel", {
-    Position = UDim2.new(1, -190, 0, 18),
-    Size = UDim2.fromOffset(75, 22),
-    BackgroundColor3 = Color3.fromRGB(37, 25, 55),
-    Text = "● ONLINE",
-    TextColor3 = C.green,
-    TextSize = 10,
-    Font = Enum.Font.GothamBold
-}, header)
-corner(online, 8)
+    b.MouseEnter:Connect(function()
+        TweenService:Create(b, TweenInfo.new(0.15), {
+            BackgroundColor3 = Color3.fromRGB(55, 35, 75)
+        }):Play()
+    end)
 
-local miniButton = make("TextButton", {
-    Position = UDim2.new(1, -100, 0, 12),
-    Size = UDim2.fromOffset(32, 32),
-    BackgroundColor3 = C.card2,
-    Text = "—",
-    TextColor3 = C.light,
-    TextSize = 19,
-    Font = Enum.Font.GothamBold,
-    AutoButtonColor = false
-}, header)
-corner(miniButton, 9)
-stroke(miniButton, C.purple, 0.45)
+    b.MouseLeave:Connect(function()
+        TweenService:Create(b, TweenInfo.new(0.15), {
+            BackgroundColor3 = CARD
+        }):Play()
+    end)
 
-local closeButton = make("TextButton", {
-    Position = UDim2.new(1, -58, 0, 12),
-    Size = UDim2.fromOffset(32, 32),
-    BackgroundColor3 = Color3.fromRGB(65, 25, 45),
-    Text = "X",
-    TextColor3 = C.red,
-    TextSize = 15,
-    Font = Enum.Font.GothamBold,
-    AutoButtonColor = false
-}, header)
-corner(closeButton, 9)
-stroke(closeButton, C.red, 0.4)
+    return b
+end
+
+local close = makeButton(
+    header,
+    "×",
+    UDim2.new(1, -52, 0, 13),
+    UDim2.fromOffset(38, 38)
+)
+
+local minimize = makeButton(
+    header,
+    "—",
+    UDim2.new(1, -100, 0, 13),
+    UDim2.fromOffset(38, 38)
+)
 
 -- SIDEBAR
-local sidebar = make("Frame", {
-    Position = UDim2.fromOffset(0, 58),
-    Size = UDim2.new(0, 185, 1, -58),
-    BackgroundColor3 = C.panel,
-    BorderSizePixel = 0
-}, main)
+local sidebar = Instance.new("Frame")
+sidebar.Position = UDim2.fromOffset(0, 65)
+sidebar.Size = UDim2.new(0, 190, 1, -65)
+sidebar.BackgroundColor3 = PANEL
+sidebar.BorderSizePixel = 0
+sidebar.Parent = main
 
-make("TextLabel", {
-    Position = UDim2.fromOffset(17, 15),
-    Size = UDim2.new(1, -30, 0, 18),
-    BackgroundTransparency = 1,
-    Text = "NAVIGATION",
-    TextColor3 = C.muted,
-    TextSize = 10,
-    Font = Enum.Font.GothamBold,
-    TextXAlignment = Enum.TextXAlignment.Left
-}, sidebar)
+local navScroll = Instance.new("ScrollingFrame")
+navScroll.Position = UDim2.fromOffset(10, 15)
+navScroll.Size = UDim2.new(1, -20, 1, -30)
+navScroll.BackgroundTransparency = 1
+navScroll.BorderSizePixel = 0
+navScroll.ScrollBarThickness = 3
+navScroll.ScrollBarImageColor3 = PURPLE
+navScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+navScroll.CanvasSize = UDim2.new()
+navScroll.Parent = sidebar
 
-local navHolder = make("ScrollingFrame", {
-    Position = UDim2.fromOffset(9, 42),
-    Size = UDim2.new(1, -18, 1, -52),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    ScrollBarThickness = 3,
-    ScrollBarImageColor3 = C.purple,
-    CanvasSize = UDim2.new(),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
-    ScrollingDirection = Enum.ScrollingDirection.Y,
-    Active = true
-}, sidebar)
-
-make("UIListLayout", {
-    Padding = UDim.new(0, 5),
-    SortOrder = Enum.SortOrder.LayoutOrder
-}, navHolder)
+local navLayout = Instance.new("UIListLayout")
+navLayout.Padding = UDim.new(0, 8)
+navLayout.SortOrder = Enum.SortOrder.LayoutOrder
+navLayout.Parent = navScroll
 
 -- CONTENT
-local content = make("Frame", {
-    Position = UDim2.fromOffset(185, 58),
-    Size = UDim2.new(1, -185, 1, -58),
-    BackgroundTransparency = 1
-}, main)
+local content = Instance.new("ScrollingFrame")
+content.Position = UDim2.fromOffset(205, 80)
+content.Size = UDim2.new(1, -220, 1, -100)
+content.BackgroundTransparency = 1
+content.BorderSizePixel = 0
+content.ScrollBarThickness = 4
+content.ScrollBarImageColor3 = PURPLE
+content.AutomaticCanvasSize = Enum.AutomaticSize.Y
+content.CanvasSize = UDim2.new()
+content.Parent = main
 
-local topbar = make("Frame", {
-    Size = UDim2.new(1, 0, 0, 62),
-    BackgroundTransparency = 1
-}, content)
+local contentLayout = Instance.new("UIListLayout")
+contentLayout.Padding = UDim.new(0, 12)
+contentLayout.SortOrder = Enum.SortOrder.LayoutOrder
+contentLayout.Parent = content
 
-local pageTitle = make("TextLabel", {
-    Position = UDim2.fromOffset(22, 12),
-    Size = UDim2.new(1, -44, 0, 25),
-    BackgroundTransparency = 1,
-    Text = "Dashboard",
-    TextColor3 = C.white,
-    TextSize = 20,
-    Font = Enum.Font.GothamBold,
-    TextXAlignment = Enum.TextXAlignment.Left
-}, topbar)
+local contentPadding = Instance.new("UIPadding")
+contentPadding.PaddingBottom = UDim.new(0, 15)
+contentPadding.PaddingRight = UDim.new(0, 10)
+contentPadding.Parent = content
 
-local pageSubtitle = make("TextLabel", {
-    Position = UDim2.fromOffset(23, 37),
-    Size = UDim2.new(1, -44, 0, 17),
-    BackgroundTransparency = 1,
-    Text = "Welcome to TVL HUB",
-    TextColor3 = C.muted,
-    TextSize = 10,
-    Font = Enum.Font.Gotham,
-    TextXAlignment = Enum.TextXAlignment.Left
-}, topbar)
-
-local page = make("ScrollingFrame", {
-    Position = UDim2.fromOffset(15, 65),
-    Size = UDim2.new(1, -30, 1, -78),
-    BackgroundTransparency = 1,
-    BorderSizePixel = 0,
-    ScrollBarThickness = 4,
-    ScrollBarImageColor3 = C.neon,
-    CanvasSize = UDim2.new(),
-    AutomaticCanvasSize = Enum.AutomaticSize.Y,
-    ScrollingDirection = Enum.ScrollingDirection.Y,
-    Active = true
-}, content)
-
-local pageLayout = make("UIListLayout", {
-    Padding = UDim.new(0, 11),
-    SortOrder = Enum.SortOrder.LayoutOrder
-}, page)
-
--- UI HELPERS
-local controls = {}
-local navButtons = {}
-local favorites = {}
-
-local function clearPage()
-    for _, child in ipairs(page:GetChildren()) do
-        if child ~= pageLayout then
+local function clearContent()
+    for _, child in ipairs(content:GetChildren()) do
+        if child:IsA("GuiObject") and child ~= contentLayout
+            and child ~= contentPadding then
             child:Destroy()
         end
     end
-    controls = {}
-    page.CanvasPosition = Vector2.zero
 end
 
-local function addSection(name)
-    make("TextLabel", {
-        Size = UDim2.new(1, -5, 0, 25),
-        BackgroundTransparency = 1,
-        Text = string.upper(name),
-        TextColor3 = C.neon,
-        TextSize = 11,
-        Font = Enum.Font.GothamBold,
-        TextXAlignment = Enum.TextXAlignment.Left
-    }, page)
+local function addHeading(text)
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -5, 0, 35)
+    label.BackgroundTransparency = 1
+    label.Text = text
+    label.TextColor3 = WHITE
+    label.TextSize = 22
+    label.Font = Enum.Font.GothamBlack
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = content
+    return label
 end
 
-local function addCard(name, description)
-    local card = make("Frame", {
-        Size = UDim2.new(1, -5, 0, 69),
-        BackgroundColor3 = C.card,
-        BorderSizePixel = 0
-    }, page)
+local function addCard(titleText, description)
+    local card = Instance.new("Frame")
+    card.Size = UDim2.new(1, -5, 0, 78)
+    card.BackgroundColor3 = CARD
+    card.BorderSizePixel = 0
+    card.Parent = content
 
-    corner(card, 11)
-    stroke(card, C.purple, 0.82)
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 10)
+    corner.Parent = card
 
-    make("TextLabel", {
-        Position = UDim2.fromOffset(15, 12),
-        Size = UDim2.new(1, -30, 0, 21),
-        BackgroundTransparency = 1,
-        Text = name,
-        TextColor3 = C.white,
-        TextSize = 12,
-        Font = Enum.Font.GothamBold,
-        TextXAlignment = Enum.TextXAlignment.Left
-    }, card)
+    local label = Instance.new("TextLabel")
+    label.Position = UDim2.fromOffset(15, 9)
+    label.Size = UDim2.new(1, -135, 0, 25)
+    label.BackgroundTransparency = 1
+    label.Text = titleText
+    label.TextColor3 = WHITE
+    label.TextSize = 14
+    label.Font = Enum.Font.GothamBold
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = card
 
-    make("TextLabel", {
-        Position = UDim2.fromOffset(15, 35),
-        Size = UDim2.new(1, -30, 0, 19),
-        BackgroundTransparency = 1,
-        Text = description,
-        TextColor3 = C.muted,
-        TextSize = 9,
-        Font = Enum.Font.Gotham,
-        TextXAlignment = Enum.TextXAlignment.Left
-    }, card)
+    local desc = Instance.new("TextLabel")
+    desc.Position = UDim2.fromOffset(15, 37)
+    desc.Size = UDim2.new(1, -135, 0, 25)
+    desc.BackgroundTransparency = 1
+    desc.Text = description
+    desc.TextColor3 = MUTED
+    desc.TextSize = 11
+    desc.Font = Enum.Font.Gotham
+    desc.TextXAlignment = Enum.TextXAlignment.Left
+    desc.Parent = card
 
-    table.insert(controls, {name = name, card = card})
     return card
 end
 
-local function addToggle(name, description, initial, callback)
-    local card = addCard(name, description)
+local function addToggle(titleText, description, initial, callback)
+    local card = addCard(titleText, description)
 
-    local toggle = make("TextButton", {
-        Position = UDim2.new(1, -65, 0.5, -12),
-        Size = UDim2.fromOffset(48, 24),
-        BackgroundColor3 = initial and C.purple or Color3.fromRGB(55, 48, 67),
-        Text = "",
-        AutoButtonColor = false
-    }, card)
-    corner(toggle, 20)
+    local button = makeButton(
+        card,
+        initial and "ON" or "OFF",
+        UDim2.new(1, -95, 0, 20),
+        UDim2.fromOffset(78, 38)
+    )
 
-    local knob = make("Frame", {
-        Position = initial and UDim2.new(1, -21, 0, 3) or UDim2.fromOffset(3, 3),
-        Size = UDim2.fromOffset(18, 18),
-        BackgroundColor3 = C.white,
-        BorderSizePixel = 0
-    }, toggle)
-    corner(knob, 20)
+    local state = initial
 
-    enabled[name] = initial
-
-    toggle.MouseButton1Click:Connect(function()
-        enabled[name] = not enabled[name]
-
-        tween(toggle, 0.18, {
-            BackgroundColor3 = enabled[name] and C.purple
-                or Color3.fromRGB(55, 48, 67)
-        })
-
-        tween(knob, 0.18, {
-            Position = enabled[name]
-                and UDim2.new(1, -21, 0, 3)
-                or UDim2.fromOffset(3, 3)
-        })
-
-        if callback then
-            callback(enabled[name])
-        end
-    end)
-
-    return toggle
-end
-
-local function addButton(name, description, buttonText, callback)
-    local card = addCard(name, description)
-
-    local button = make("TextButton", {
-        Position = UDim2.new(1, -115, 0.5, -15),
-        Size = UDim2.fromOffset(100, 30),
-        BackgroundColor3 = C.purple,
-        Text = buttonText,
-        TextColor3 = C.white,
-        TextSize = 10,
-        Font = Enum.Font.GothamBold,
-        AutoButtonColor = false
-    }, card)
-
-    corner(button, 8)
-    gradient(button, C.purple, Color3.fromRGB(90, 40, 160), 0)
+    local function update(value)
+        state = value
+        button.Text = state and "ON" or "OFF"
+        button.BackgroundColor3 = state
+            and Color3.fromRGB(80, 35, 125)
+            or CARD
+    end
 
     button.MouseButton1Click:Connect(function()
-        if callback then callback() end
+        update(not state)
+        callback(state)
     end)
 
+    update(initial)
+    return update
+end
+
+local function addAction(titleText, description, buttonText, callback)
+    local card = addCard(titleText, description)
+
+    local button = makeButton(
+        card,
+        buttonText,
+        UDim2.new(1, -115, 0, 20),
+        UDim2.fromOffset(98, 38)
+    )
+
+    button.MouseButton1Click:Connect(callback)
     return button
 end
 
-local function addInfo(name, description)
-    addCard(name, description)
+local function addInfo(titleText, value)
+    local card = addCard(titleText, value)
+    return card:FindFirstChildWhichIsA("TextLabel")
 end
 
--- FISHING PAGE
+local function sendAction(action, value)
+    if not FishingEvent then
+        statusText = "FishingEvent unavailable"
+        return
+    end
+
+    FishingEvent:FireServer(action, value)
+end
+
+local function buildDashboard()
+    clearContent()
+    addHeading("DASHBOARD")
+
+    addCard("Welcome to TVL HUB", "Black x Neon Purple Edition")
+    addCard("Fishing System", "Manage your own fishing experience")
+    addCard("Version", "TVL HUB v3.6")
+end
+
 local function buildFishing()
-    addSection("Fishing Controls")
+    clearContent()
+    addHeading("FISHING CONTROL")
+
+    addCard("Fishing Status", statusText)
+    addCard("Latest Catch", fishText)
+    addCard("Coins", coinText)
+    addCard("Inventory", inventoryText)
+
+    addHeading("AUTOMATION")
+
+    addToggle(
+        "Auto Fishing",
+        "Automatically cast and catch fish",
+        autoFishing,
+        function(value)
+            autoFishing = value
+            sendAction("AutoFishing", value)
+        end
+    )
 
     addToggle(
         "Instant Catch",
-        "Instantly finish a valid catch on your own game server",
+        "Skip the normal fishing wait",
         instantCatch,
         function(value)
             instantCatch = value
-
-            if FishingEvent then
-                FishingEvent:FireServer("InstantCatch", value)
-            else
-                online.Text = "● OFFLINE"
-                online.TextColor3 = C.red
-            end
+            sendAction("InstantCatch", value)
         end
     )
 
-    addButton(
-        "Cast Fishing Rod",
-        "Start one fishing attempt",
+    addToggle(
+        "Auto Sell",
+        "Sell caught fish automatically",
+        autoSell,
+        function(value)
+            autoSell = value
+            sendAction("AutoSell", value)
+        end
+    )
+
+    addHeading("MANUAL CONTROL")
+
+    addAction(
+        "Cast Fishing",
+        "Cast your fishing rod once",
         "CAST",
         function()
-            if not FishingEvent then
-                online.Text = "● OFFLINE"
-                online.TextColor3 = C.red
-                return
-            end
-
-            if isFishing then return end
-            FishingEvent:FireServer("Cast")
+            sendAction("Cast")
         end
     )
 
-    addButton(
-        "Cancel Fishing",
-        "Cancel the current fishing attempt",
-        "CANCEL",
+    addAction(
+        "Sell Inventory",
+        "Sell all caught fish",
+        "SELL",
         function()
-            if FishingEvent then
-                FishingEvent:FireServer("Cancel")
-            end
+            sendAction("Sell")
         end
     )
 
-    addSection("Fishing Information")
-
-    local statusCard = addCard(
-        "Fishing Status",
-        isFishing and "Fishing..." or "Ready"
-    )
-
-    local resultCard = addCard(
-        "Last Catch",
-        lastCatch
-    )
-
-    local coinsCard = addCard(
-        "Total Coins",
-        tostring(currentCoins)
-    )
-
-    local function refreshInfo()
-        for _, item in ipairs(controls) do
-            if item.name == "Fishing Status" then
-                local label = item.card:FindFirstChildWhichIsA("TextLabel", true)
-                if label then
-                    label.Text = isFishing and "Fishing..." or "Ready"
-                end
-            elseif item.name == "Last Catch" then
-                local labels = item.card:GetChildren()
-                for _, child in ipairs(labels) do
-                    if child:IsA("TextLabel") and child.Text == lastCatch then
-                        child.Text = lastCatch
-                    end
-                end
-            end
-        end
-    end
-end
-
--- DASHBOARD
-local function dashboard()
-    addSection("Overview")
-
-    local welcome = addCard(
-        "WELCOME TO TVL HUB",
-        "Your personal control center"
-    )
-
-    welcome.Size = UDim2.new(1, -5, 0, 90)
-
-    addSection("Quick Access")
-
-    addButton("Fishing System", "Open fishing controls", "OPEN", function()
-        selectCategory("Fishing")
-    end)
-
-    addInfo("TVL HUB Version", "v3.5")
-    addInfo("Build", "Fishing Integration")
-end
-
--- CATEGORIES
-local categories = {
-    {"Main", "◆"},
-    {"Fishing", "🎣"},
-    {"Favorite", "★"},
-    {"Teleport", "⌖"},
-    {"Shop", "◇"},
-    {"Automation", "⚙"},
-    {"Event", "✦"},
-    {"Trade", "⇄"},
-    {"Webhook", "⌁"},
-    {"Skin Features", "◈"},
-    {"Settings", "☷"}
-}
-
-local selected = "Main"
-
-function selectCategory(category)
-    selected = category
-    clearPage()
-
-    pageTitle.Text = category == "Main" and "Dashboard" or category
-    pageSubtitle.Text = "TVL HUB  /  " .. string.upper(category)
-
-    if category == "Main" then
-        dashboard()
-
-    elseif category == "Fishing" then
-        buildFishing()
-
-    elseif category == "Favorite" then
-        addSection("Favorites")
-        addInfo("Favorites", "Favorite system will be expanded next.")
-
-    elseif category == "Teleport" then
-        addSection("Teleport")
-        addInfo("Teleport", "Game-owned destination system")
-
-    elseif category == "Shop" then
-        addSection("Shop")
-        addInfo("Shop", "Shop interface")
-
-    elseif category == "Automation" then
-        addSection("Automation")
-        addInfo("Automation", "Game-owned automation settings")
-
-    elseif category == "Event" then
-        addSection("Event")
-        addInfo("Event", "Event information")
-
-    elseif category == "Trade" then
-        addSection("Trade")
-        addInfo("Trade", "Trade interface")
-
-    elseif category == "Webhook" then
-        addSection("Webhook")
-        addInfo("Webhook", "Webhook configuration")
-
-    elseif category == "Skin Features" then
-        addSection("Skin Features")
-        addInfo("Skin", "Skin preview")
-
-    elseif category == "Settings" then
-        addSection("Appearance")
-
-        addButton("Increase UI Size", "Enlarge interface", "+", function()
-            uiScale.Scale = math.clamp(uiScale.Scale + 0.05, 0.48, 1.3)
-        end)
-
-        addButton("Decrease UI Size", "Shrink interface", "-", function()
-            uiScale.Scale = math.clamp(uiScale.Scale - 0.05, 0.48, 1.3)
-        end)
-
-        addButton("Reset UI Scale", "Automatic screen scale", "RESET", function()
-            updateScale()
-        end)
-    end
-
-    for name, button in pairs(navButtons) do
-        local active = name == category
-        tween(button, 0.15, {
-            BackgroundColor3 = active
-                and Color3.fromRGB(54, 29, 82)
-                or C.panel
-        })
-
-        local label = button:FindFirstChild("NavText")
-        if label then
-            label.TextColor3 = active and C.white or C.muted
-        end
-
-        local bar = button:FindFirstChild("ActiveBar")
-        if bar then
-            bar.BackgroundTransparency = active and 0 or 1
-        end
-    end
-end
-
--- NAVIGATION BUTTONS
-for index, data in ipairs(categories) do
-    local name = data[1]
-    local symbol = data[2]
-
-    local button = make("TextButton", {
-        Size = UDim2.new(1, 0, 0, 38),
-        BackgroundColor3 = C.panel,
-        Text = "",
-        AutoButtonColor = false,
-        LayoutOrder = index
-    }, navHolder)
-
-    corner(button, 9)
-
-    local bar = make("Frame", {
-        Name = "ActiveBar",
-        Size = UDim2.fromOffset(3, 21),
-        Position = UDim2.fromOffset(0, 8),
-        BackgroundColor3 = C.neon,
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0
-    }, button)
-    corner(bar, 3)
-
-    make("TextLabel", {
-        Position = UDim2.fromOffset(12, 0),
-        Size = UDim2.fromOffset(25, 38),
-        BackgroundTransparency = 1,
-        Text = symbol,
-        TextColor3 = C.neon,
-        TextSize = 15,
-        Font = Enum.Font.GothamBold
-    }, button)
-
-    make("TextLabel", {
-        Name = "NavText",
-        Position = UDim2.fromOffset(39, 0),
-        Size = UDim2.new(1, -45, 1, 0),
-        BackgroundTransparency = 1,
-        Text = name,
-        TextColor3 = C.muted,
-        TextSize = 11,
-        Font = Enum.Font.GothamSemibold,
-        TextXAlignment = Enum.TextXAlignment.Left
-    }, button)
-
-    navButtons[name] = button
-
-    button.MouseButton1Click:Connect(function()
-        selectCategory(name)
-    end)
-end
-
--- SERVER RESPONSES
-if FishingEvent then
-    FishingEvent.OnClientEvent:Connect(function(action, value, coins)
-        if action == "Fishing" then
-            isFishing = value == true
-
-        elseif action == "Caught" then
-            isFishing = false
-
-            if typeof(value) == "table" then
-                lastCatch = string.format(
-                    "%s | %s | %.2f kg",
-                    tostring(value.Name),
-                    tostring(value.Rarity),
-                    tonumber(value.Weight) or 0
-                )
-            end
-
-            currentCoins = tonumber(coins) or currentCoins
-
-        elseif action == "ModeChanged" then
-            instantCatch = value == true
-        end
-
-        if selected == "Fishing" then
+    addAction(
+        "Stop Fishing",
+        "Stop automatic fishing",
+        "STOP",
+        function()
+            autoFishing = false
+            sendAction("Cancel")
             selectCategory("Fishing")
         end
+    )
+
+    addHeading("DELAY SETTINGS")
+
+    local delayCard = addCard(
+        "Fishing Delay",
+        "Current delay: " .. fishingDelay .. " seconds"
+    )
+
+    local minus = makeButton(
+        delayCard,
+        "-",
+        UDim2.new(1, -135, 0, 20),
+        UDim2.fromOffset(38, 38)
+    )
+
+    local plus = makeButton(
+        delayCard,
+        "+",
+        UDim2.new(1, -48, 0, 20),
+        UDim2.fromOffset(38, 38)
+    )
+
+    local valueLabel = Instance.new("TextLabel")
+    valueLabel.Position = UDim2.new(1, -95, 0, 20)
+    valueLabel.Size = UDim2.fromOffset(45, 38)
+    valueLabel.BackgroundTransparency = 1
+    valueLabel.Text = tostring(fishingDelay) .. "s"
+    valueLabel.TextColor3 = WHITE
+    valueLabel.TextSize = 14
+    valueLabel.Font = Enum.Font.GothamBold
+    valueLabel.Parent = delayCard
+
+    local function updateDelay()
+        valueLabel.Text = tostring(fishingDelay) .. "s"
+        delayCard:FindFirstChildWhichIsA("TextLabel").Text =
+            "Current delay: " .. fishingDelay .. " seconds"
+
+        sendAction("SetDelay", fishingDelay)
+    end
+
+    minus.MouseButton1Click:Connect(function()
+        fishingDelay = math.max(1, fishingDelay - 1)
+        updateDelay()
     end)
-else
-    online.Text = "● OFFLINE"
-    online.TextColor3 = C.red
+
+    plus.MouseButton1Click:Connect(function()
+        fishingDelay = math.min(30, fishingDelay + 1)
+        updateDelay()
+    end)
 end
 
--- DRAG MAIN WINDOW
+local currentCategory = "Dashboard"
+
+function selectCategory(category)
+    currentCategory = category
+
+    if category == "Fishing" then
+        buildFishing()
+    else
+        buildDashboard()
+    end
+end
+
+local categories = {
+    "Dashboard",
+    "Fishing"
+}
+
+for index, category in ipairs(categories) do
+    local button = makeButton(
+        navScroll,
+        category,
+        UDim2.new(),
+        UDim2.new(1, 0, 0, 43)
+    )
+
+    button.LayoutOrder = index
+
+    button.MouseButton1Click:Connect(function()
+        selectCategory(category)
+    end)
+end
+
+-- SERVER RESPONSE
+if FishingEvent then
+    FishingEvent.OnClientEvent:Connect(function(action, data)
+        if typeof(data) ~= "table" then
+            data = {}
+        end
+
+        if action == "Status" then
+            statusText = data.Message or statusText
+            coinText = tostring(data.Coins or 0)
+            inventoryText = tostring(data.InventoryCount or 0)
+
+            autoFishing = data.AutoFishing == true
+            autoSell = data.AutoSell == true
+            instantCatch = data.InstantCatch == true
+            fishingDelay = data.Delay or fishingDelay
+
+        elseif action == "Caught" then
+            local fish = data.Fish or {}
+            fishText = (fish.Name or "Unknown")
+                .. " | "
+                .. tostring(fish.Weight or 0)
+                .. " kg"
+
+            inventoryText = tostring(data.InventoryCount or 0)
+
+        elseif action == "Sold" then
+            statusText = "Sold for " .. tostring(data.Amount or 0)
+            coinText = tostring(data.Coins or 0)
+
+        elseif action == "Fishing" then
+            statusText = "Fishing..."
+        end
+
+        if currentCategory == "Fishing" then
+            buildFishing()
+        end
+    end)
+end
+
+-- DRAG WINDOW
 local dragging = false
 local dragStart
 local startPosition
 
 header.InputBegan:Connect(function(input)
-    if input.UserInputType ~= Enum.UserInputType.MouseButton1
-        and input.UserInputType ~= Enum.UserInputType.Touch then
-        return
-    end
-
-    local relativeX = input.Position.X - header.AbsolutePosition.X
-    if relativeX > header.AbsoluteSize.X - 145 then return end
-
-    dragging = true
-    dragStart = input.Position
-    startPosition = main.Position
-end)
-
--- RESIZE
-local resizeHandle = make("TextButton", {
-    Name = "ResizeHandle",
-    Size = UDim2.fromOffset(27, 27),
-    Position = UDim2.new(1, -27, 1, -27),
-    BackgroundColor3 = C.card2,
-    Text = "◢",
-    TextColor3 = C.neon,
-    TextSize = 17,
-    Font = Enum.Font.GothamBold,
-    AutoButtonColor = false,
-    ZIndex = 10
-}, main)
-
-corner(resizeHandle, 7)
-stroke(resizeHandle, C.purple, 0.3)
-
-local resizing = false
-local resizeStart
-local originalWidth
-local originalHeight
-
-resizeHandle.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1
         or input.UserInputType == Enum.UserInputType.Touch then
-        resizing = true
-        resizeStart = input.Position
-        originalWidth = main.Size.X.Offset
-        originalHeight = main.Size.Y.Offset
-        dragging = false
+
+        dragging = true
+        dragStart = input.Position
+        startPosition = main.Position
     end
 end)
 
--- MINI LOGO
-local miniLogo = make("TextButton", {
-    Name = "MiniTVL",
-    Size = UDim2.fromOffset(55, 55),
-    Position = UDim2.new(0, 20, 0.5, -27),
-    BackgroundColor3 = C.purple,
-    Text = "TVL",
-    TextColor3 = C.white,
-    TextSize = 16,
-    Font = Enum.Font.GothamBlack,
-    Visible = false,
-    AutoButtonColor = false
-}, gui)
-
-corner(miniLogo, 16)
-stroke(miniLogo, C.neon, 0.15, 2)
-gradient(miniLogo, C.purple, Color3.fromRGB(65, 25, 115), 45)
-
--- MINI LOGO DRAG
-local miniDragging = false
-local miniMoved = false
-local miniStart
-local miniOriginalPosition
-
-miniLogo.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-        miniDragging = true
-        miniMoved = false
-        miniStart = input.Position
-        miniOriginalPosition = miniLogo.Position
-    end
-end)
-
--- INPUT MOVEMENT
 UIS.InputChanged:Connect(function(input)
-    if input.UserInputType ~= Enum.UserInputType.MouseMovement
-        and input.UserInputType ~= Enum.UserInputType.Touch then
-        return
-    end
-
-    if dragging then
+    if dragging and (
+        input.UserInputType == Enum.UserInputType.MouseMovement
+        or input.UserInputType == Enum.UserInputType.Touch
+    ) then
         local delta = input.Position - dragStart
 
         main.Position = UDim2.new(
@@ -845,63 +546,56 @@ UIS.InputChanged:Connect(function(input)
             startPosition.Y.Offset + delta.Y
         )
     end
-
-    if resizing then
-        local delta = input.Position - resizeStart
-        local scale = math.max(uiScale.Scale, 0.1)
-
-        main.Size = UDim2.fromOffset(
-            math.clamp(originalWidth + delta.X / scale, 550, 1200),
-            math.clamp(originalHeight + delta.Y / scale, 400, 850)
-        )
-    end
-
-    if miniDragging then
-        local delta = input.Position - miniStart
-
-        if math.abs(delta.X) > 5 or math.abs(delta.Y) > 5 then
-            miniMoved = true
-        end
-
-        miniLogo.Position = UDim2.new(
-            miniOriginalPosition.X.Scale,
-            miniOriginalPosition.X.Offset + delta.X,
-            miniOriginalPosition.Y.Scale,
-            miniOriginalPosition.Y.Offset + delta.Y
-        )
-    end
 end)
 
 UIS.InputEnded:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1
         or input.UserInputType == Enum.UserInputType.Touch then
         dragging = false
-        resizing = false
-        miniDragging = false
     end
 end)
 
--- MINIMIZE / RESTORE / CLOSE
-miniButton.MouseButton1Click:Connect(function()
-    main.Visible = false
-    miniLogo.Visible = true
+-- MINIMIZE / RESTORE
+local minimized = false
+
+minimize.MouseButton1Click:Connect(function()
+    minimized = not minimized
+
+    sidebar.Visible = not minimized
+    content.Visible = not minimized
+
+    main.Size = minimized
+        and UDim2.fromOffset(220, 65)
+        or UDim2.fromOffset(850, 560)
+
+    minimize.Text = minimized and "+" or "—"
 end)
 
-miniLogo.MouseButton1Click:Connect(function()
-    if miniMoved then
-        miniMoved = false
-        return
-    end
-
-    main.Visible = true
-    miniLogo.Visible = false
-end)
-
-closeButton.MouseButton1Click:Connect(function()
+close.MouseButton1Click:Connect(function()
     gui:Destroy()
 end)
 
--- START
-selectCategory("Main")
+-- RESPONSIVE SCALE
+local camera = workspace.CurrentCamera
 
-print("[TVL HUB v3.5] Fishing integration loaded")
+local function updateScale()
+    if not camera then return end
+
+    local viewport = camera.ViewportSize
+
+    local ratio = math.min(
+        viewport.X / 900,
+        viewport.Y / 620
+    )
+
+    scale.Scale = math.clamp(ratio, 0.55, 0.9)
+end
+
+if camera then
+    camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+    updateScale()
+end
+
+selectCategory("Dashboard")
+
+print("[TVL HUB] v3.6 Loaded")
