@@ -1,6 +1,6 @@
 
 --[[
-    TVL HUB v3.2
+    TVL HUB v3.3
     BLACK x NEON PURPLE
     PREMIUM RESPONSIVE UI
     UI ONLY - ROBLOX STUDIO
@@ -32,6 +32,15 @@ local C = {
     red = Color3.fromRGB(255, 90, 120)
 }
 
+local function make(class, props, parent)
+    local obj = Instance.new(class)
+    for k, v in pairs(props or {}) do
+        obj[k] = v
+    end
+    obj.Parent = parent
+    return obj
+end
+
 local function corner(obj, radius)
     local x = Instance.new("UICorner")
     x.CornerRadius = UDim.new(0, radius or 10)
@@ -60,15 +69,6 @@ local function tween(obj, info, props)
     TweenService:Create(obj, info, props):Play()
 end
 
-local function make(class, props, parent)
-    local obj = Instance.new(class)
-    for k, v in pairs(props or {}) do
-        obj[k] = v
-    end
-    obj.Parent = parent
-    return obj
-end
-
 -- SCREEN GUI
 local gui = make("ScreenGui", {
     Name = "TVL_HUB",
@@ -85,12 +85,15 @@ local main = make("Frame", {
     BorderSizePixel = 0,
     ClipsDescendants = true
 }, gui)
+
 corner(main, 16)
 stroke(main, C.purple, 0.25, 1.5)
 gradient(main, C.bg, Color3.fromRGB(20, 12, 34), 45)
 
 -- RESPONSIVE SCALE
-local uiScale = make("UIScale", {Scale = 0.85}, main)
+local uiScale = make("UIScale", {
+    Scale = 0.85
+}, main)
 
 local function updateScale()
     local camera = workspace.CurrentCamera
@@ -108,9 +111,21 @@ end
 
 updateScale()
 
-if workspace.CurrentCamera then
-    workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+local cameraConnection
+
+local function bindCamera()
+    if cameraConnection then
+        cameraConnection:Disconnect()
+    end
+
+    local camera = workspace.CurrentCamera
+    if camera then
+        cameraConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
+        updateScale()
+    end
 end
+
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(bindCamera)
 
 -- HEADER
 local header = make("Frame", {
@@ -118,6 +133,7 @@ local header = make("Frame", {
     BackgroundColor3 = Color3.fromRGB(20, 15, 32),
     BorderSizePixel = 0
 }, main)
+
 gradient(header, Color3.fromRGB(37, 17, 60), C.panel, 0)
 
 local logo = make("Frame", {
@@ -126,6 +142,7 @@ local logo = make("Frame", {
     BackgroundColor3 = C.purple,
     BorderSizePixel = 0
 }, header)
+
 corner(logo, 11)
 gradient(logo, C.neon, Color3.fromRGB(90, 35, 170), 45)
 
@@ -153,7 +170,7 @@ make("TextLabel", {
     Position = UDim2.fromOffset(63, 30),
     Size = UDim2.fromOffset(200, 16),
     BackgroundTransparency = 1,
-    Text = "PREMIUM UI  •  v3.2",
+    Text = "PREMIUM UI  •  v3.3",
     TextColor3 = C.neon,
     TextSize = 9,
     Font = Enum.Font.GothamBold,
@@ -161,7 +178,7 @@ make("TextLabel", {
 }, header)
 
 local status = make("TextLabel", {
-    Position = UDim2.new(1, -145, 0, 18),
+    Position = UDim2.new(1, -190, 0, 18),
     Size = UDim2.fromOffset(75, 22),
     BackgroundColor3 = Color3.fromRGB(37, 25, 55),
     Text = "● ONLINE",
@@ -169,10 +186,12 @@ local status = make("TextLabel", {
     TextSize = 10,
     Font = Enum.Font.GothamBold
 }, header)
+
 corner(status, 8)
 
+-- MINIMIZE BUTTON
 local miniButton = make("TextButton", {
-    Position = UDim2.new(1, -58, 0, 12),
+    Position = UDim2.new(1, -100, 0, 12),
     Size = UDim2.fromOffset(32, 32),
     BackgroundColor3 = C.card2,
     Text = "—",
@@ -181,8 +200,24 @@ local miniButton = make("TextButton", {
     Font = Enum.Font.GothamBold,
     AutoButtonColor = false
 }, header)
+
 corner(miniButton, 9)
 stroke(miniButton, C.purple, 0.45)
+
+-- CLOSE BUTTON
+local closeButton = make("TextButton", {
+    Position = UDim2.new(1, -58, 0, 12),
+    Size = UDim2.fromOffset(32, 32),
+    BackgroundColor3 = Color3.fromRGB(65, 25, 45),
+    Text = "X",
+    TextColor3 = C.red,
+    TextSize = 15,
+    Font = Enum.Font.GothamBold,
+    AutoButtonColor = false
+}, header)
+
+corner(closeButton, 9)
+stroke(closeButton, C.red, 0.4)
 
 -- SIDEBAR
 local sidebar = make("Frame", {
@@ -203,24 +238,25 @@ make("TextLabel", {
     TextXAlignment = Enum.TextXAlignment.Left
 }, sidebar)
 
+-- NAVIGATION SCROLL
 local navHolder = make("ScrollingFrame", {
     Position = UDim2.fromOffset(9, 42),
     Size = UDim2.new(1, -18, 1, -52),
     BackgroundTransparency = 1,
     BorderSizePixel = 0,
-    ScrollBarThickness = 2,
+    ScrollBarThickness = 3,
     ScrollBarImageColor3 = C.purple,
-    CanvasSize = UDim2.new()
+    CanvasSize = UDim2.new(0, 0, 0, 0),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    ScrollingDirection = Enum.ScrollingDirection.Y,
+    Active = true,
+    ScrollingEnabled = true
 }, sidebar)
 
 local navLayout = make("UIListLayout", {
     Padding = UDim.new(0, 5),
     SortOrder = Enum.SortOrder.LayoutOrder
 }, navHolder)
-
-navLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-    navHolder.CanvasSize = UDim2.fromOffset(0, navLayout.AbsoluteContentSize.Y + 8)
-end)
 
 -- CONTENT AREA
 local content = make("Frame", {
@@ -269,27 +305,29 @@ local search = make("TextBox", {
     Font = Enum.Font.Gotham,
     ClearTextOnFocus = false
 }, topbar)
+
 corner(search, 9)
 stroke(search, C.purple, 0.7)
 
+-- PAGE SCROLL
 local page = make("ScrollingFrame", {
     Position = UDim2.fromOffset(15, 65),
     Size = UDim2.new(1, -30, 1, -78),
     BackgroundTransparency = 1,
     BorderSizePixel = 0,
-    ScrollBarThickness = 3,
-    ScrollBarImageColor3 = C.purple,
-    CanvasSize = UDim2.new()
+    ScrollBarThickness = 4,
+    ScrollBarImageColor3 = C.neon,
+    CanvasSize = UDim2.new(0, 0, 0, 0),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    ScrollingDirection = Enum.ScrollingDirection.Y,
+    Active = true,
+    ScrollingEnabled = true
 }, content)
 
 local pageLayout = make("UIListLayout", {
     Padding = UDim.new(0, 11),
     SortOrder = Enum.SortOrder.LayoutOrder
 }, page)
-
-pageLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-    page.CanvasSize = UDim2.fromOffset(0, pageLayout.AbsoluteContentSize.Y + 20)
-end)
 
 -- DATA
 local categories = {
@@ -309,7 +347,6 @@ local selected = "Main"
 local favorites = {}
 local enabled = {}
 local controls = {}
-local mini = false
 
 -- CLEAR PAGE
 local function clearPage()
@@ -318,12 +355,14 @@ local function clearPage()
             child:Destroy()
         end
     end
+
     controls = {}
+    page.CanvasPosition = Vector2.new(0, 0)
 end
 
--- SECTION LABEL
+-- SECTION
 local function addSection(text)
-    local label = make("TextLabel", {
+    return make("TextLabel", {
         Size = UDim2.new(1, -5, 0, 25),
         BackgroundTransparency = 1,
         Text = string.upper(text),
@@ -332,16 +371,16 @@ local function addSection(text)
         Font = Enum.Font.GothamBold,
         TextXAlignment = Enum.TextXAlignment.Left
     }, page)
-    return label
 end
 
 -- FEATURE CARD
-local function addCard(name, description, category, callback)
+local function addCard(name, description, callback)
     local card = make("Frame", {
         Size = UDim2.new(1, -5, 0, 69),
         BackgroundColor3 = C.card,
         BorderSizePixel = 0
     }, page)
+
     corner(card, 11)
     stroke(card, C.purple, 0.82, 1)
 
@@ -351,6 +390,7 @@ local function addCard(name, description, category, callback)
         BackgroundColor3 = C.purple,
         BorderSizePixel = 0
     }, card)
+
     corner(accent, 3)
 
     make("TextLabel", {
@@ -385,6 +425,7 @@ local function addCard(name, description, category, callback)
         Font = Enum.Font.GothamBold,
         AutoButtonColor = false
     }, card)
+
     corner(fav, 8)
 
     fav.MouseButton1Click:Connect(function()
@@ -399,6 +440,7 @@ local function addCard(name, description, category, callback)
         Text = "",
         AutoButtonColor = false
     }, card)
+
     corner(toggle, 20)
 
     local knob = make("Frame", {
@@ -407,6 +449,7 @@ local function addCard(name, description, category, callback)
         BackgroundColor3 = C.white,
         BorderSizePixel = 0
     }, toggle)
+
     corner(knob, 20)
 
     toggle.MouseButton1Click:Connect(function()
@@ -420,7 +463,9 @@ local function addCard(name, description, category, callback)
             Position = enabled[name] and UDim2.new(1, -21, 0, 3) or UDim2.fromOffset(3, 3)
         })
 
-        if callback then callback(enabled[name]) end
+        if callback then
+            callback(enabled[name])
+        end
     end)
 
     table.insert(controls, {
@@ -436,6 +481,7 @@ local function addInput(name, description, placeholder)
         BackgroundColor3 = C.card,
         BorderSizePixel = 0
     }, page)
+
     corner(card, 11)
     stroke(card, C.purple, 0.82)
 
@@ -473,6 +519,7 @@ local function addInput(name, description, placeholder)
         Font = Enum.Font.Gotham,
         ClearTextOnFocus = false
     }, card)
+
     corner(box, 8)
     stroke(box, C.purple, 0.7)
 end
@@ -484,6 +531,7 @@ local function addButton(name, description, buttonText, callback)
         BackgroundColor3 = C.card,
         BorderSizePixel = 0
     }, page)
+
     corner(card, 11)
     stroke(card, C.purple, 0.82)
 
@@ -519,11 +567,14 @@ local function addButton(name, description, buttonText, callback)
         Font = Enum.Font.GothamBold,
         AutoButtonColor = false
     }, card)
+
     corner(button, 8)
     gradient(button, C.purple, Color3.fromRGB(90, 40, 160), 0)
 
     button.MouseButton1Click:Connect(function()
-        if callback then callback() end
+        if callback then
+            callback()
+        end
     end)
 end
 
@@ -536,6 +587,7 @@ local function dashboard()
         BackgroundColor3 = C.card2,
         BorderSizePixel = 0
     }, page)
+
     corner(welcome, 13)
     stroke(welcome, C.purple, 0.3, 1.3)
     gradient(welcome, Color3.fromRGB(54, 24, 86), Color3.fromRGB(24, 17, 38), 0)
@@ -572,7 +624,7 @@ local function dashboard()
 
     local names = {
         {"10", "CATEGORIES"},
-        {"v3.2", "VERSION"},
+        {"v3.3", "VERSION"},
         {"UI", "BUILD"}
     }
 
@@ -583,6 +635,7 @@ local function dashboard()
             BackgroundColor3 = C.card,
             BorderSizePixel = 0
         }, stats)
+
         corner(box, 11)
         stroke(box, C.purple, 0.75)
 
@@ -608,12 +661,14 @@ local function dashboard()
     end
 
     addSection("Interface options")
-    addCard("Quick Menu", "Example interface toggle", "Main")
-    addCard("Visual Preview", "Example visual toggle", "Main")
-    addCard("Notification Preview", "Example notification toggle", "Main")
+    addCard("Quick Menu", "Example interface toggle")
+    addCard("Visual Preview", "Example visual toggle")
+    addCard("Notification Preview", "Example notification toggle")
+    addCard("Compact Layout", "Example layout toggle")
+    addCard("Theme Preview", "Example theme toggle")
 end
 
--- CATEGORY CONTENT
+-- BUILD CATEGORY
 local function buildPage(category)
     clearPage()
 
@@ -625,18 +680,23 @@ local function buildPage(category)
 
     elseif category == "Favorite" then
         addSection("Saved features")
+
         local count = 0
 
         for name in pairs(favorites) do
             if favorites[name] then
-                addCard(name, "Saved favorite feature", category)
+                addCard(name, "Saved favorite feature")
                 count += 1
             end
         end
 
         if count == 0 then
             addSection("No favorites yet")
-            addButton("Your favorites are empty", "Press the star on a feature to save it.", "OK")
+            addButton(
+                "Your favorites are empty",
+                "Press the star on a feature to save it.",
+                "OK"
+            )
         end
 
     elseif category == "Teleport" then
@@ -648,38 +708,38 @@ local function buildPage(category)
 
     elseif category == "Shop" then
         addSection("Shop interface")
-        addCard("Shop Interface", "Example shop option", category)
-        addCard("Item Preview", "Example item preview option", category)
+        addCard("Shop Interface", "Example shop option")
+        addCard("Item Preview", "Example item preview option")
         addButton("Refresh Shop", "Example interface button", "REFRESH")
 
     elseif category == "Automation" then
         addSection("Automation interface")
-        addCard("Automation Panel", "Example automation toggle", category)
-        addCard("Auto Mode Preview", "Example mode toggle", category)
+        addCard("Automation Panel", "Example automation toggle")
+        addCard("Auto Mode Preview", "Example mode toggle")
         addInput("Interval", "Example interval setting", "5")
 
     elseif category == "Event" then
         addSection("Event interface")
-        addCard("Event Tracker", "Example event toggle", category)
-        addCard("Event Notifications", "Example notification toggle", category)
+        addCard("Event Tracker", "Example event toggle")
+        addCard("Event Notifications", "Example notification toggle")
         addButton("Refresh Events", "Example event button", "REFRESH")
 
     elseif category == "Trade" then
         addSection("Trade interface")
-        addCard("Trade Notifications", "Example notification toggle", category)
-        addCard("Trade Preview", "Example preview toggle", category)
+        addCard("Trade Notifications", "Example notification toggle")
+        addCard("Trade Preview", "Example preview toggle")
         addInput("Player Name", "Example text input", "Username")
 
     elseif category == "Webhook" then
         addSection("Webhook configuration")
         addInput("Webhook URL", "Example URL field", "https://")
-        addCard("Webhook Notifications", "Example notification toggle", category)
+        addCard("Webhook Notifications", "Example notification toggle")
         addButton("Test Webhook UI", "Visual placeholder only", "TEST")
 
     elseif category == "Skin Features" then
         addSection("Skin interface")
-        addCard("Skin Preview", "Example skin toggle", category)
-        addCard("Color Preview", "Example color toggle", category)
+        addCard("Skin Preview", "Example skin toggle")
+        addCard("Color Preview", "Example color toggle")
         addInput("Custom Color", "Example color setting", "#A34DFF")
 
     elseif category == "Settings" then
@@ -698,6 +758,7 @@ local function buildPage(category)
         end)
 
         addSection("Configuration")
+
         addButton("Reset Toggles", "Turn off all example toggles", "RESET", function()
             for name in pairs(enabled) do
                 enabled[name] = false
@@ -705,7 +766,7 @@ local function buildPage(category)
             buildPage("Settings")
         end)
 
-        addButton("UI Information", "TVL HUB version 3.2", "INFO")
+        addButton("UI Information", "TVL HUB version 3.3", "INFO")
     end
 end
 
@@ -714,6 +775,7 @@ local navButtons = {}
 
 local function selectCategory(category)
     selected = category
+    search.Text = ""
     buildPage(category)
 
     for name, button in pairs(navButtons) do
@@ -746,6 +808,7 @@ for index, data in ipairs(categories) do
         AutoButtonColor = false,
         LayoutOrder = index
     }, navHolder)
+
     corner(button, 9)
 
     local bar = make("Frame", {
@@ -756,6 +819,7 @@ for index, data in ipairs(categories) do
         BackgroundTransparency = 1,
         BorderSizePixel = 0
     }, button)
+
     corner(bar, 3)
 
     make("TextLabel", {
@@ -768,7 +832,7 @@ for index, data in ipairs(categories) do
         Font = Enum.Font.GothamBold
     }, button)
 
-    local textLabel = make("TextLabel", {
+    make("TextLabel", {
         Name = "NavText",
         Position = UDim2.fromOffset(39, 0),
         Size = UDim2.new(1, -45, 1, 0),
@@ -810,6 +874,14 @@ header.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1
         or input.UserInputType == Enum.UserInputType.Touch then
 
+        local position = input.Position
+        local relativeX = position.X - header.AbsolutePosition.X
+
+        -- Do not start dragging when touching header buttons
+        if relativeX > header.AbsoluteSize.X - 145 then
+            return
+        end
+
         dragging = true
         dragStart = input.Position
         startPosition = main.Position
@@ -839,7 +911,7 @@ UIS.InputEnded:Connect(function(input)
     end
 end)
 
--- MINI MODE
+-- MINI LOGO
 local miniLogo = make("TextButton", {
     Name = "MiniTVL",
     Size = UDim2.fromOffset(55, 55),
@@ -852,23 +924,29 @@ local miniLogo = make("TextButton", {
     Visible = false,
     AutoButtonColor = false
 }, gui)
+
 corner(miniLogo, 16)
 stroke(miniLogo, C.neon, 0.15, 2)
 gradient(miniLogo, C.purple, Color3.fromRGB(65, 25, 115), 45)
 
+-- MINIMIZE
 miniButton.MouseButton1Click:Connect(function()
-    mini = true
     main.Visible = false
     miniLogo.Visible = true
 end)
 
+-- RESTORE
 miniLogo.MouseButton1Click:Connect(function()
-    mini = false
     main.Visible = true
     miniLogo.Visible = false
+end)
+
+-- CLOSE
+closeButton.MouseButton1Click:Connect(function()
+    gui:Destroy()
 end)
 
 -- START
 selectCategory("Main")
 
-print("[TVL HUB v3.2] Premium UI loaded successfully")
+print("[TVL HUB v3.3] UI loaded successfully")
